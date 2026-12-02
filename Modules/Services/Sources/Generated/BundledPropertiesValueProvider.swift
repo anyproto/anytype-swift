@@ -88,6 +88,7 @@ public protocol BundledPropertiesValueProvider {
     var links: [ObjectId] { get }
     var coverId: String { get }
     var lastModifiedBy: ObjectId { get }
+    var lastModifiedVia: String { get }
     var relationMaxCount: Int? { get }
     var widthInPixels: Int? { get }
     var progress: Int? { get }
@@ -513,6 +514,10 @@ public extension BundledPropertiesValueProvider where Self: PropertyValueProvide
     /// Human who updated the object last time
     var lastModifiedBy: ObjectId {
         return value(for: BundledPropertyKey.lastModifiedBy.rawValue)
+    }
+    /// Name of the app that made the last change through the local API. Empty when the last change was made in an Anytype app
+    var lastModifiedVia: String {
+        return value(for: BundledPropertyKey.lastModifiedVia.rawValue)
     }
     /// Relation allows multi values
     var relationMaxCount: Int? {
