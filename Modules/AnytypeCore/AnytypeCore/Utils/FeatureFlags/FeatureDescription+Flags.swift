@@ -232,4 +232,10 @@ public extension FeatureDescription {
         defaultValue: false,
         debugValue: true
     )
+
+    static let lexicalEditor = FeatureDescription(
+        title: "Lexical editor (experimental)",
+        category: .developerTool,
+        defaultValue: false
+    )
 }

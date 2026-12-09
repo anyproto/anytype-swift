@@ -81,6 +81,8 @@
 		C960DFB328D88618002898AE /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C960DFB228D88618002898AE /* Assets.xcassets */; };
 		C960DFB928D88618002898AE /* AnytypeWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C960DFA928D88615002898AE /* AnytypeWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		C99A53AC28A1380300B3E5F4 /* ShimmerSwift in Frameworks */ = {isa = PBXBuildFile; productRef = C99A53AB28A1380300B3E5F4 /* ShimmerSwift */; };
+		7E00000000000000000000A2 /* Lexical in Frameworks */ = {isa = PBXBuildFile; productRef = 7E00000000000000000000A1 /* Lexical */; };
+		7E00000000000000000000B2 /* BlockSync in Frameworks */ = {isa = PBXBuildFile; productRef = 7E00000000000000000000B1 /* BlockSync */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -265,6 +267,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				7434DAC32D3916FF00E18A0C /* AppTarget in Frameworks */,
+				7E00000000000000000000A2 /* Lexical in Frameworks */,
+				7E00000000000000000000B2 /* BlockSync in Frameworks */,
 				3DC133F22CAFE5DD000FF065 /* Factory in Frameworks */,
 				3DC133F12CAFE5DD000FF065 /* SharedContentManager in Frameworks */,
 				3D24B09C2C1A2DAF00795BAA /* ConfettiSwiftUI in Frameworks */,
@@ -500,6 +504,8 @@
 				2A10D84F2C53A6C90088BB46 /* WrappingHStack */,
 				2ADB57852CB6B6FE00BFC386 /* Cache */,
 				7434DAC22D3916FF00E18A0C /* AppTarget */,
+				7E00000000000000000000A1 /* Lexical */,
+				7E00000000000000000000B1 /* BlockSync */,
 				2E63D9B62D56520C008A733A /* FirebaseMessaging */,
 				74B35D252D5B39C500AC9879 /* AsyncAlgorithms */,
 				74D79ED42D784FBF00658D0A /* AsyncTools */,
@@ -2404,6 +2410,14 @@
 			isa = XCSwiftPackageProductDependency;
 			package = C9BFBA8C28A133320003D9E6 /* XCRemoteSwiftPackageReference "ShimmerSwift" */;
 			productName = ShimmerSwift;
+		};
+		7E00000000000000000000A1 /* Lexical */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Lexical;
+		};
+		7E00000000000000000000B1 /* BlockSync */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = BlockSync;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

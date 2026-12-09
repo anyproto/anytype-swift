@@ -1,7 +1,23 @@
 import Foundation
 import SwiftUI
+import AnytypeCore
 
 struct EditorPageView: View {
+
+    let data: EditorPageObject
+    let output: (any EditorPageModuleOutput)?
+    let showHeader: Bool
+
+    var body: some View {
+        if FeatureFlags.lexicalEditor {
+            LexicalEditorView(data: data)
+        } else {
+            LegacyEditorPageView(data: data, output: output, showHeader: showHeader)
+        }
+    }
+}
+
+private struct LegacyEditorPageView: View {
     
     @StateObject private var stateModel: EditorPageViewState
     @Environment(\.dismiss) private var dismiss

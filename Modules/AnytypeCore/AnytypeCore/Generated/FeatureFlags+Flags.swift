@@ -150,6 +150,10 @@ public extension FeatureFlags {
         value(for: .pressureDebugReports)
     }
 
+    static var lexicalEditor: Bool {
+        value(for: .lexicalEditor)
+    }
+
     // All toggles
     static let features: [FeatureDescription] = [
         .showUploadStatusIndicator,
@@ -187,6 +191,7 @@ public extension FeatureFlags {
         .showPushMessagesInForeground,
         .spaceHubAlwaysShowLoading,
         .showHangedObjects,
-        .pressureDebugReports
+        .pressureDebugReports,
+        .lexicalEditor
     ]
 }
