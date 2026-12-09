@@ -43,6 +43,9 @@ extension Anytype_Model_Account.Auth {
       /// Clears the value of `grant`. Subsequent reads from it will return its default value.
       public mutating func clearGrant() {self._grant = nil}
 
+      /// unix timestamp in seconds of the key's last authenticated use; 0 means no use recorded yet
+      public var lastUsedAt: Int64 = 0
+
       public var unknownFields = SwiftProtobuf.UnknownStorage()
 
       public init() {}
@@ -53,7 +56,7 @@ extension Anytype_Model_Account.Auth {
 
 extension Anytype_Model_Account.Auth.AppInfo: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = Anytype_Model_Account.Auth.protoMessageName + ".AppInfo"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}appHash\0\u{1}appName\0\u{2}\u{2}appKey\0\u{1}createdAt\0\u{1}expireAt\0\u{1}scope\0\u{1}isActive\0\u{1}grant\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}appHash\0\u{1}appName\0\u{2}\u{2}appKey\0\u{1}createdAt\0\u{1}expireAt\0\u{1}scope\0\u{1}isActive\0\u{1}grant\0\u{1}lastUsedAt\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -69,6 +72,7 @@ extension Anytype_Model_Account.Auth.AppInfo: SwiftProtobuf.Message, SwiftProtob
       case 7: try { try decoder.decodeSingularEnumField(value: &self.scope) }()
       case 8: try { try decoder.decodeSingularBoolField(value: &self.isActive) }()
       case 9: try { try decoder.decodeSingularMessageField(value: &self._grant) }()
+      case 10: try { try decoder.decodeSingularInt64Field(value: &self.lastUsedAt) }()
       default: break
       }
     }
@@ -103,6 +107,9 @@ extension Anytype_Model_Account.Auth.AppInfo: SwiftProtobuf.Message, SwiftProtob
     try { if let v = self._grant {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 9)
     } }()
+    if self.lastUsedAt != 0 {
+      try visitor.visitSingularInt64Field(value: self.lastUsedAt, fieldNumber: 10)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -115,6 +122,7 @@ extension Anytype_Model_Account.Auth.AppInfo: SwiftProtobuf.Message, SwiftProtob
     if lhs.scope != rhs.scope {return false}
     if lhs.isActive != rhs.isActive {return false}
     if lhs._grant != rhs._grant {return false}
+    if lhs.lastUsedAt != rhs.lastUsedAt {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
