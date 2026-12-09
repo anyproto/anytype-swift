@@ -57,6 +57,12 @@ open class EditorHistoryPlugin: Plugin {
     return historyState.redoStackCount() > 0
   }
 
+  // ANYTYPE: lets the host forget history it no longer owns, e.g. after the page was replaced by the middleware's.
+  public func forgetHistory() {
+    guard let historyState else { return }
+    clearHistory(historyState: historyState)
+  }
+
   private var removeUndoListener: Editor.RemovalHandler?
   private var removeRedoListener: Editor.RemovalHandler?
   private var removeClearEditorListener: Editor.RemovalHandler?

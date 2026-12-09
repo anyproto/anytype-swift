@@ -83,6 +83,7 @@
 		C99A53AC28A1380300B3E5F4 /* ShimmerSwift in Frameworks */ = {isa = PBXBuildFile; productRef = C99A53AB28A1380300B3E5F4 /* ShimmerSwift */; };
 		7E00000000000000000000A2 /* Lexical in Frameworks */ = {isa = PBXBuildFile; productRef = 7E00000000000000000000A1 /* Lexical */; };
 		7E00000000000000000000B2 /* BlockSync in Frameworks */ = {isa = PBXBuildFile; productRef = 7E00000000000000000000B1 /* BlockSync */; };
+		7E00000000000000000000C2 /* EditorHistoryPlugin in Frameworks */ = {isa = PBXBuildFile; productRef = 7E00000000000000000000C1 /* EditorHistoryPlugin */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -269,6 +270,7 @@
 				7434DAC32D3916FF00E18A0C /* AppTarget in Frameworks */,
 				7E00000000000000000000A2 /* Lexical in Frameworks */,
 				7E00000000000000000000B2 /* BlockSync in Frameworks */,
+				7E00000000000000000000C2 /* EditorHistoryPlugin in Frameworks */,
 				3DC133F22CAFE5DD000FF065 /* Factory in Frameworks */,
 				3DC133F12CAFE5DD000FF065 /* SharedContentManager in Frameworks */,
 				3D24B09C2C1A2DAF00795BAA /* ConfettiSwiftUI in Frameworks */,
@@ -506,6 +508,7 @@
 				7434DAC22D3916FF00E18A0C /* AppTarget */,
 				7E00000000000000000000A1 /* Lexical */,
 				7E00000000000000000000B1 /* BlockSync */,
+				7E00000000000000000000C1 /* EditorHistoryPlugin */,
 				2E63D9B62D56520C008A733A /* FirebaseMessaging */,
 				74B35D252D5B39C500AC9879 /* AsyncAlgorithms */,
 				74D79ED42D784FBF00658D0A /* AsyncTools */,
@@ -2418,6 +2421,10 @@
 		7E00000000000000000000B1 /* BlockSync */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = BlockSync;
+		};
+		7E00000000000000000000C1 /* EditorHistoryPlugin */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = EditorHistoryPlugin;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

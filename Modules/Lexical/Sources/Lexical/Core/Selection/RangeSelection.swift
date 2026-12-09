@@ -1034,7 +1034,8 @@ public final class RangeSelection: BaseSelection {
     try applySelectionRange(range, affinity: range.length == 0 ? .backward : nativeSelection.affinity)
   }
 
-  internal func applySelectionRange(_ range: NSRange, affinity: UITextStorageDirection) throws {
+  // ANYTYPE: public so the host can select a range of the rendered text, e.g. a find match.
+  public func applySelectionRange(_ range: NSRange, affinity: UITextStorageDirection) throws {
     guard let editor = getActiveEditor() else {
       throw LexicalError.invariantViolation("Calling applyNativeSelection when no active editor")
     }

@@ -14,7 +14,6 @@ struct EditorPageCoordinatorView: View {
     
     var body: some View {
         EditorPageView(data: model.data, output: model, showHeader: model.showHeader)
-            .ignoresSafeArea()
             .onAppear {
                 model.pageNavigation = pageNavigation
             }

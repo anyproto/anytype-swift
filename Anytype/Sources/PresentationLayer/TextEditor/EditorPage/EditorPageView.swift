@@ -10,9 +10,10 @@ struct EditorPageView: View {
 
     var body: some View {
         if FeatureFlags.lexicalEditor {
-            LexicalEditorView(data: data)
+            LexicalEditorView(data: data, output: output)
         } else {
             LegacyEditorPageView(data: data, output: output, showHeader: showHeader)
+                .ignoresSafeArea()
         }
     }
 }

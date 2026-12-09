@@ -29,10 +29,6 @@ enum BlockAppearance {
         if style.isHeading {
             attributes[.paragraphSpacingBefore] = CGFloat(10)
         }
-        if style == .checkbox, checked {
-            attributes[.foregroundColor] = UIColor.secondaryLabel
-            attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
-        }
         return attributes
     }
 
@@ -56,10 +52,15 @@ enum BlockAppearance {
         }
         try editor.registerCustomDrawing(customAttribute: markerKey, layer: .text, granularity: .contiguousParagraphs) {
             _, value, layoutManager, _, characterRange, glyphRange, _, firstLine in
-            guard let marker = Marker(value: value), let symbol = marker.symbol(numbers: numbers, blockId: Marker.blockId(in: value)) else { return }
+            guard let marker = Marker(value: value) else { return }
             let font = layoutManager.textStorage?.attribute(.font, at: characterRange.location, effectiveRange: nil) as? UIFont ?? body
             let baseline = firstLine.minY + layoutManager.location(forGlyphAt: glyphRange.location).y
             let textStart = textStartX(layoutManager: layoutManager, characterIndex: characterRange.location, firstLine: firstLine)
+            if case let .checkbox(checked) = marker {
+                drawCheckbox(checked, font: font, baseline: baseline, textStart: textStart, padding: marker.padding)
+                return
+            }
+            guard let symbol = marker.symbol(numbers: numbers, blockId: Marker.blockId(in: value)) else { return }
             let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: marker.color]
             let size = (symbol as NSString).size(withAttributes: attributes)
             let x = marker.isLabel ? textStart + 24 : textStart - marker.padding + (marker.padding - size.width) / 2 - 2
@@ -68,6 +69,17 @@ enum BlockAppearance {
     }
 
     private static let body = UIFont.preferredFont(forTextStyle: .body)
+
+    /// Notes' checklist circle: an outline when open, yellow with a white tick when done.
+    private static func drawCheckbox(_ checked: Bool, font: UIFont, baseline: CGFloat, textStart: CGFloat, padding: CGFloat) {
+        let size = font.pointSize + 3
+        let config = UIImage.SymbolConfiguration(pointSize: size, weight: .light)
+            .applying(checked ? UIImage.SymbolConfiguration(paletteColors: [.white, UIColor.Control.accent100]) : UIImage.SymbolConfiguration(paletteColors: [.tertiaryLabel]))
+        guard let image = UIImage(systemName: checked ? "checkmark.circle.fill" : "circle", withConfiguration: config) else { return }
+        let midY = baseline - font.capHeight / 2
+        let x = textStart - padding + (padding - image.size.width) / 2 - 3
+        image.draw(at: CGPoint(x: x, y: midY - image.size.height / 2))
+    }
 
     private static func font(for style: BlockText.Style) -> UIFont {
         switch style {
@@ -145,7 +157,8 @@ enum Marker: Equatable {
 
     var padding: CGFloat {
         switch self {
-        case .bullet, .number, .checkbox, .toggle: 26
+        case .checkbox: 30
+        case .bullet, .number, .toggle: 26
         case .quote: 16
         case .callout, .code: 12
         case .opaque: 0
@@ -158,7 +171,6 @@ enum Marker: Equatable {
 
     var color: UIColor {
         switch self {
-        case .checkbox(true): .systemBlue
         case .opaque: .secondaryLabel
         default: .label
         }
@@ -168,7 +180,7 @@ enum Marker: Equatable {
         switch self {
         case .bullet: "•"
         case .number: "\(numbers[blockId])."
-        case let .checkbox(checked): checked ? "☑︎" : "☐"
+        case .checkbox: nil
         case .toggle: "▸"
         case let .opaque(tag): tag
         case .quote, .callout, .code: nil
