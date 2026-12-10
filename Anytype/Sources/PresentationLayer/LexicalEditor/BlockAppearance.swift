@@ -59,8 +59,8 @@ enum BlockAppearance {
         try editor.registerCustomDrawing(customAttribute: markerKey, layer: .text, granularity: .contiguousParagraphs) {
             _, value, layoutManager, _, characterRange, glyphRange, _, firstLine in
             guard let marker = Marker(value: value) else { return }
-            let font = layoutManager.textStorage?.attribute(.font, at: characterRange.location, effectiveRange: nil) as? UIFont ?? body
-            let baseline = firstLine.minY + layoutManager.location(forGlyphAt: glyphRange.location).y
+            let font = look(at: characterRange.location, in: layoutManager)[.font] as? UIFont ?? body
+            let baseline = baselineY(layoutManager: layoutManager, characterIndex: characterRange.location, glyphIndex: glyphRange.location, font: font, firstLine: firstLine)
             let textStart = textStartX(layoutManager: layoutManager, characterIndex: characterRange.location, firstLine: firstLine)
             if case let .checkbox(checked) = marker {
                 drawCheckbox(checked, font: font, baseline: baseline, textStart: textStart, padding: marker.padding)
@@ -74,7 +74,24 @@ enum BlockAppearance {
         }
     }
 
+    /// The attributes at `index`, or at the end of the text the empty last block's, which has no characters.
+    private static func look(at index: Int, in layoutManager: NSLayoutManager) -> [NSAttributedString.Key: Any] {
+        guard let storage = layoutManager.textStorage else { return [:] }
+        guard index < storage.length else { return (storage as? TextStorage)?.extraLineFragmentAttributes ?? [:] }
+        return storage.attributes(at: index, effectiveRange: nil)
+    }
+
     private static let body = UIFont.preferredFont(forTextStyle: .body)
+
+    /// An empty block's line break (or the blank line after the text) sits below where its text would, so its
+    /// baseline comes from the font instead.
+    private static func baselineY(layoutManager: NSLayoutManager, characterIndex: Int, glyphIndex: Int, font: UIFont, firstLine: CGRect) -> CGFloat {
+        let text = (layoutManager.textStorage?.string ?? "") as NSString
+        let isEmpty = characterIndex >= text.length || text.character(at: characterIndex) == 0x0A
+        guard isEmpty else { return firstLine.minY + layoutManager.location(forGlyphAt: glyphIndex).y }
+        let style = look(at: characterIndex, in: layoutManager)[.paragraphStyle] as? NSParagraphStyle
+        return firstLine.minY + (style?.paragraphSpacingBefore ?? 0) + font.ascender
+    }
 
     /// Notes' checklist circle: an outline when open, yellow with a white tick when done.
     private static func drawCheckbox(_ checked: Bool, font: UIFont, baseline: CGFloat, textStart: CGFloat, padding: CGFloat) {
@@ -102,7 +119,7 @@ enum BlockAppearance {
 
     // Where the first line's text begins, in drawing coordinates.
     static func textStartX(layoutManager: NSLayoutManager, characterIndex: Int, firstLine: CGRect) -> CGFloat {
-        let style = layoutManager.textStorage?.attribute(.paragraphStyle, at: characterIndex, effectiveRange: nil) as? NSParagraphStyle
+        let style = look(at: characterIndex, in: layoutManager)[.paragraphStyle] as? NSParagraphStyle
         let padding = layoutManager.textContainers.first?.lineFragmentPadding ?? 0
         return firstLine.minX + padding + (style?.firstLineHeadIndent ?? 0)
     }

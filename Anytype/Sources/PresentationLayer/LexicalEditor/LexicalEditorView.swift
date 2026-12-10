@@ -215,6 +215,10 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
             self?.executor != nil && self?.document?.permissions.canEditBlocks == true
         }
         blockSelection.onChange = { [weak self] in self?.blockSelectionChanged() }
+        blockSelection.carried = { [weak self] ids in
+            guard let self else { return ids }
+            return BlockCommands.carriedIds(ids, in: editor)
+        }
         blockSelection.onMove = { [weak self] ids, beforeId in
             guard let self else { return }
             BlockCommands.moveBlocks(ids, before: beforeId, in: editor)
@@ -259,9 +263,9 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
         case let .showFormatPanel(show): showFormatPanel(show)
         case let .setStyle(style) where blockSelection.isActive:
             chrome.isPickingBlockStyle = false
-            BlockCommands.setStyle(style, of: Set(blockSelection.ids), in: editor)
+            BlockCommands.setStyle(style, of: blockSelection.highlightedIds, in: editor)
         case let .setStyle(style): BlockCommands.setStyle(style, in: editor)
-        case let .toggle(format) where blockSelection.isActive: BlockCommands.toggleFormat(format.lexical, of: Set(blockSelection.ids), in: editor)
+        case let .toggle(format) where blockSelection.isActive: BlockCommands.toggleFormat(format.lexical, of: blockSelection.highlightedIds, in: editor)
         case let .setColor(color, background) where blockSelection.isActive: setColorOfBlocks(color, background: background)
         case let .indent(delta): BlockCommands.indent(delta, in: editor)
         case let .move(direction): BlockCommands.move(direction, in: editor)
@@ -301,7 +305,7 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
     // MARK: Block selection
 
     private func blockSelectionChanged() {
-        chrome.selectedBlockCount = blockSelection.ids.count
+        chrome.selectedBlockCount = blockSelection.highlightedIds.count
         if blockSelection.isActive {
             showFormatPanel(false)
             lexicalView.textView.resignFirstResponder()
@@ -317,7 +321,7 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
     private func setColorOfBlocks(_ color: MiddlewareColor?, background: Bool) {
         let type = background ? LexicalMarks.backgroundColor : LexicalMarks.textColor
         let key = color.map { MarkKey(type: type, param: $0.rawValue) }
-        BlockCommands.forEachWholeBlock(Set(blockSelection.ids), in: editor) { _ in try LexicalMarks.set(key, replacing: [type]) }
+        BlockCommands.forEachWholeBlock(blockSelection.highlightedIds, in: editor) { _ in try LexicalMarks.set(key, replacing: [type]) }
     }
 
     private func copyBlocks() {
@@ -841,10 +845,24 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
         chrome.formats = current?.1 ?? []
         chrome.textColor = current?.2
         chrome.backgroundColor = current?.3
+        matchTypingAttributes(state)
         updateCards(textChanged: textChanged)
         chevrons.update()
         blockSelection.refresh()
         if chrome.find.isShown, textChanged { find() }
+    }
+
+    /// An empty block has no text to carry its look, so UIKit gives its caret the previous line's: a body line
+    /// under the title got a title-sized caret. Handing the block's look to the caret fixes that.
+    private func matchTypingAttributes(_ state: EditorState) {
+        let theme = editor.getTheme()
+        let attributes = try? state.read { () -> [NSAttributedString.Key: Any]? in
+            guard let selection = try getSelection() as? RangeSelection, selection.isCollapsed(),
+                  let block = try selection.anchor.getNode() as? ElementNode, block.getChildrenSize() == 0 else { return nil }
+            return AttributeUtils.attributedStringStyles(from: block, state: state, theme: theme)
+        }
+        guard let attributes = attributes ?? nil else { return }
+        lexicalView.textView.typingAttributes = attributes
     }
 
     nonisolated func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {

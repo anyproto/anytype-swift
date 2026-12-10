@@ -5,14 +5,19 @@ import UIKit
 /// drags the highlighted blocks somewhere else.
 @MainActor
 final class BlockSelection: NSObject, UIGestureRecognizerDelegate {
-    /// The highlighted blocks, in the order they were picked.
+    /// The picked blocks, in the order they were picked. Blocks nested under one come with it, so they're never
+    /// picked on their own while it is.
     private(set) var ids: [String] = []
     var isActive: Bool { !ids.isEmpty }
+    /// The picked blocks and the blocks nested under them.
+    var highlightedIds: Set<String> { carried(Set(ids)) }
 
     var canSelect: () -> Bool = { false }
     var onChange: () -> Void = {}
     /// The blocks were dropped just above `beforeId`, or at the end of the page when it's nil.
     var onMove: (_ ids: Set<String>, _ beforeId: String?) -> Void = { _, _ in }
+    /// The blocks that travel with the selected ones: those nested under them.
+    var carried: (_ ids: Set<String>) -> Set<String> = { $0 }
 
     private let textView: UITextView
     private let highlights = CALayer()
@@ -30,13 +35,14 @@ final class BlockSelection: NSObject, UIGestureRecognizerDelegate {
         textView.layer.insertSublayer(highlights, at: 0)
     }
 
-    /// A tap while selecting: adds or removes the block under it. A tap beside every block ends the selection.
+    /// A tap while selecting: adds or removes the block under it, with the blocks nested under it. A tap on a
+    /// nested block removes the block it came with. A tap beside every block ends the selection.
     func tap(at point: CGPoint) {
         guard let block = block(at: point) else { return clear() }
-        if let index = ids.firstIndex(of: block.id) {
-            ids.remove(at: index)
+        if let owner = ids.first(where: { carried([$0]).contains(block.id) }) {
+            ids.removeAll { $0 == owner }
         } else {
-            ids.append(block.id)
+            pick(block.id)
         }
         changed()
     }
@@ -86,12 +92,19 @@ final class BlockSelection: NSObject, UIGestureRecognizerDelegate {
 
     private func begin(at point: CGPoint) {
         guard let block = block(at: point) else { return }
-        if !ids.contains(block.id) {
-            ids.append(block.id)
+        if !highlightedIds.contains(block.id) {
+            pick(block.id)
         }
         pressStart = point
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         changed()
+    }
+
+    /// Picking a block takes in the blocks nested under it, so any of them picked before fold into it.
+    private func pick(_ id: String) {
+        let nested = carried([id])
+        ids.removeAll(where: nested.contains)
+        ids.append(id)
     }
 
     // MARK: Drag
@@ -103,10 +116,16 @@ final class BlockSelection: NSObject, UIGestureRecognizerDelegate {
         let grab: CGFloat
         /// Where blocks can be dropped: above each block that isn't moving, and after the last.
         let slots: [Slot]
+        /// The slot the blocks were lifted from, when they sit together; dropping there changes nothing.
+        let home: Slot?
         var slot: Slot?
         /// The finger's height on screen, kept for scrolling while it rests near an edge.
         var screenY: CGFloat
         let scroller: CADisplayLink
+
+        func isHome(_ slot: Slot) -> Bool {
+            home.map { $0.beforeId == slot.beforeId } ?? false
+        }
     }
 
     private struct Slot {
@@ -126,6 +145,8 @@ final class BlockSelection: NSObject, UIGestureRecognizerDelegate {
         if let slot, slot.y != drag.slot?.y {
             if drag.slot != nil { slotFeedback.selectionChanged() }
             drag.indicator.frame.origin.y = slot.y - 1
+            // Back where they came from: the lifted blocks say enough.
+            drag.indicator.isHidden = drag.isHome(slot)
         }
         drag.slot = slot
         self.drag = drag
@@ -133,7 +154,7 @@ final class BlockSelection: NSObject, UIGestureRecognizerDelegate {
 
     private func startDrag(at point: CGPoint) {
         let ranges = blockRanges()
-        let selected = Set(ids)
+        let selected = highlightedIds
         let frames = ranges.filter { selected.contains($0.id) }.map { frame(of: $0.range) }
         guard let first = frames.first else { return }
         let lifted = liftedView(frames)
@@ -149,7 +170,7 @@ final class BlockSelection: NSObject, UIGestureRecognizerDelegate {
         slotFeedback.prepare()
         drag = Drag(
             lifted: lifted, indicator: indicator, grab: point.y - first.minY, slots: slots(ranges, moving: selected),
-            slot: nil, screenY: point.y - textView.contentOffset.y, scroller: scroller
+            home: home(ranges, moving: selected), slot: nil, screenY: point.y - textView.contentOffset.y, scroller: scroller
         )
     }
 
@@ -183,6 +204,13 @@ final class BlockSelection: NSObject, UIGestureRecognizerDelegate {
         return slots
     }
 
+    private func home(_ ranges: [(id: String, range: NSRange)], moving: Set<String>) -> Slot? {
+        guard let first = ranges.firstIndex(where: { moving.contains($0.id) }) else { return nil }
+        let rest = ranges[first...].drop { moving.contains($0.id) }
+        guard !rest.contains(where: { moving.contains($0.id) }) else { return nil }
+        return Slot(beforeId: rest.first?.id, y: 0)
+    }
+
     @objc private func scrollNearEdges() {
         guard let drag else { return }
         let edge: CGFloat = 90
@@ -198,7 +226,7 @@ final class BlockSelection: NSObject, UIGestureRecognizerDelegate {
     }
 
     private func drop() {
-        if let slot = drag?.slot {
+        if let drag, let slot = drag.slot, !drag.isHome(slot) {
             onMove(Set(ids), slot.beforeId)
         }
         endDrag()
@@ -228,7 +256,7 @@ final class BlockSelection: NSObject, UIGestureRecognizerDelegate {
     /// One tinted band per run of highlighted blocks, behind the text.
     private func redraw() {
         highlights.sublayers?.forEach { $0.removeFromSuperlayer() }
-        let selected = Set(ids)
+        let selected = highlightedIds
         var bands: [CGRect] = []
         for block in blockRanges() where selected.contains(block.id) {
             let frame = frame(of: block.range)

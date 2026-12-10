@@ -181,6 +181,13 @@ enum BlockCommands {
         }) ?? []
     }
 
+    /// The blocks a move of `ids` carries: each one and the blocks nested under it.
+    static func carriedIds(_ ids: Set<String>, in editor: Editor) -> Set<String> {
+        Set((try? editor.getEditorState().read {
+            units(of: ids, in: topLevelBlocks()).joined().map(\.blockId)
+        }) ?? [])
+    }
+
     static func setStyle(_ style: BlockText.Style, of ids: Set<String>, in editor: Editor) {
         try? editor.update {
             for block in topLevelBlocks() where ids.contains(block.blockId) && !block.kind.isOpaque {

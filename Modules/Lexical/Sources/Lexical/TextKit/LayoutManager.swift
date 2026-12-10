@@ -117,6 +117,23 @@ public class LayoutManager: NSLayoutManager, @unchecked Sendable {
         }
       }
     }
+    drawExtraLineFragment(after: characterRange, at: origin, handlers: handlers)
+  }
+
+  // ANYTYPE: the blank line after the text belongs to an empty last block, which has no characters to enumerate.
+  // Its handlers get an empty range at the end of the text and read the block's look from extraLineFragmentAttributes.
+  // Drop once upstream draws the extra line fragment itself.
+  private func drawExtraLineFragment(after characterRange: NSRange, at origin: CGPoint, handlers: [NSAttributedString.Key: Editor.CustomDrawingHandlerInfo]) {
+    guard let textStorage = textStorage as? TextStorage, let attributes = textStorage.extraLineFragmentAttributes,
+      extraLineFragmentRect.height > 0, NSMaxRange(characterRange) == textStorage.length
+    else { return }
+    let end = NSRange(location: textStorage.length, length: 0)
+    let glyphs = NSRange(location: numberOfGlyphs, length: 0)
+    let line = extraLineFragmentRect.offsetBy(dx: origin.x, dy: origin.y)
+    for (attribute, info) in handlers {
+      guard let value = attributes[attribute] else { continue }
+      info.customDrawingHandler(attribute, value, self, end, end, glyphs, line, line)
+    }
   }
 
   private func positionAllDecorators() {

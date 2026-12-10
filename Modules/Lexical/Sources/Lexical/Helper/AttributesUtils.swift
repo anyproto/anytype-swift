@@ -8,7 +8,7 @@
 import Foundation
 import UIKit
 
-enum AttributeUtils {
+public enum AttributeUtils { // ANYTYPE: public
   static func attributedStringByAddingStyles(
     _ attributedString: NSAttributedString,
     from node: Node,
@@ -38,7 +38,8 @@ enum AttributeUtils {
     return copiedString
   }
 
-  internal static func attributedStringStyles(
+  // ANYTYPE: public, so an empty block can hand its look to the caret.
+  public static func attributedStringStyles(
     from node: Node,
     state: EditorState,
     theme: Theme

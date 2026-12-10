@@ -235,6 +235,10 @@ internal enum Reconciler {
       AttributeUtils.applyBlockLevelAttributes(attributes, cacheItem: cacheItem, textStorage: textStorage, nodeKey: nodeKey, lastDescendentAttributes: lastDescendentAttributes ?? [:])
     }
 
+    // ANYTYPE: an empty last block has no characters, so its look rides here, for custom drawing on the blank line.
+    // Upstream fills this only for nodes with block-level attributes and never draws with it; drop once it does both.
+    textStorage.extraLineFragmentAttributes = emptyLastBlockAttributes(state: pendingEditorState, theme: editor.getTheme())
+
     editor.rangeCache = reconcilerState.nextRangeCache
     textStorage.endEditing()
     textStorage.mode = previousMode
@@ -535,6 +539,12 @@ internal enum Reconciler {
     reconcilerState.locationCursor += nextRangeCacheItem.textLength
     reconcilerState.locationCursor += nextRangeCacheItem.postambleLength
     return
+  }
+
+  // ANYTYPE: see extraLineFragmentAttributes above.
+  private static func emptyLastBlockAttributes(state: EditorState, theme: Theme) -> [NSAttributedString.Key: Any]? {
+    guard let last = getRoot()?.getLastChild() as? ElementNode, !last.isInline(), last.getChildrenSize() == 0 else { return nil }
+    return AttributeUtils.attributedStringStyles(from: last, state: state, theme: theme)
   }
 
   private static func attributedStringFromInsertion(
