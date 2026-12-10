@@ -25,19 +25,25 @@ final class BlockNode: ElementNode {
     required init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let style = try container.decodeIfPresent(Int.self, forKey: .style)
+        let tag = try container.decodeIfPresent(String.self, forKey: .tag) ?? "block"
         blockId = ""
-        kind = style.map { .text(style: $0) } ?? .opaque(tag: "block")
+        kind = style.map { .text(style: $0) } ?? .opaque(tag: tag)
         checked = try container.decodeIfPresent(Bool.self, forKey: .checked) ?? false
+        folded = try container.decodeIfPresent([FlatBlock].self, forKey: .folded) ?? []
         try super.init(from: decoder)
     }
 
     override func encode(to encoder: any Encoder) throws {
         try super.encode(to: encoder)
         var container = encoder.container(keyedBy: CodingKeys.self)
-        if case let .text(style) = kind {
-            try container.encode(style, forKey: .style)
+        switch kind {
+        case let .text(style): try container.encode(style, forKey: .style)
+        case let .opaque(tag): try container.encode(tag, forKey: .tag)
         }
         try container.encode(checked, forKey: .checked)
+        if !folded.isEmpty {
+            try container.encode(folded, forKey: .folded)
+        }
     }
 
     override class func getType() -> NodeType { nodeType }
@@ -78,6 +84,8 @@ final class BlockNode: ElementNode {
     private enum CodingKeys: String, CodingKey {
         case style = "anytypeStyle"
         case checked = "anytypeChecked"
+        case tag = "anytypeTag"
+        case folded = "anytypeFolded"
     }
 }
 

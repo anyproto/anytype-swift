@@ -1,3 +1,4 @@
+import Foundation
 import BlockSync
 import Lexical
 import Services
@@ -110,6 +111,136 @@ enum BlockCommands {
         _ = try card.insertAfter(nodeToInsert: next)
         _ = try next.setIndent(card.getIndent())
         _ = try next.selectStart()
+    }
+
+    // MARK: Selected blocks
+
+    /// Moves the blocks, each with the blocks nested under it, to just above `target`, or to the end of the page.
+    /// They land at the target's depth, keeping their own nesting.
+    static func moveBlocks(_ ids: Set<String>, before targetId: String?, in editor: Editor) {
+        try? editor.update {
+            let all = topLevelBlocks()
+            let moving = units(of: ids, in: all)
+            let movingKeys = Set(moving.joined().map(\.key))
+            let target = targetId.flatMap { id in all.first { $0.blockId == id } }
+            guard !moving.isEmpty, !(target.map { movingKeys.contains($0.key) } ?? false) else { return }
+            let depth = target?.getIndent() ?? 0
+            for unit in moving {
+                let shift = depth - (unit.first?.getIndent() ?? depth)
+                for node in unit {
+                    try shiftDepth(of: node, by: shift)
+                    if let target {
+                        _ = try target.insertBefore(nodeToInsert: node)
+                    } else {
+                        try getRoot()?.append([node])
+                    }
+                }
+            }
+        }
+    }
+
+    /// Deletes the blocks and everything nested or folded under them.
+    static func deleteBlocks(_ ids: Set<String>, in editor: Editor) {
+        try? editor.update {
+            for node in units(of: ids, in: topLevelBlocks()).joined() {
+                try node.remove()
+            }
+        }
+    }
+
+    /// Puts a copy of the blocks, with what's nested and folded under them, below the last of them. The copies are
+    /// decoded like a paste, so the editing rules give them new ids.
+    static func duplicateBlocks(_ ids: Set<String>, in editor: Editor) {
+        try? editor.update {
+            let nodes = Array(units(of: ids, in: topLevelBlocks()).joined())
+            guard var anchor = nodes.last as Node? else { return }
+            let data = try JSONEncoder().encode(nodes as [Node])
+            for copy in try JSONDecoder().decode(SerializedNodeArray.self, from: data).nodeArray {
+                _ = try anchor.insertAfter(nodeToInsert: copy)
+                anchor = copy
+            }
+        }
+    }
+
+    /// The blocks as Lexical's own copy writes them, so pasting them here works like any copy and paste.
+    static func encodeBlocks(_ ids: Set<String>, in editor: Editor) -> (nodes: Data, text: String)? {
+        try? editor.getEditorState().read {
+            let nodes = Array(units(of: ids, in: topLevelBlocks()).joined())
+            guard !nodes.isEmpty else { return nil }
+            return (try JSONEncoder().encode(nodes as [Node]), nodes.map { $0.getTextContent() }.joined(separator: "\n"))
+        }
+    }
+
+    /// What the middleware needs to move the blocks elsewhere. Nested blocks are its children, so they go with
+    /// them; a heading's folded section is its siblings, so those are named too.
+    static func movableIds(_ ids: Set<String>, in editor: Editor) -> [String] {
+        (try? editor.getEditorState().read {
+            units(of: ids, in: topLevelBlocks()).compactMap(\.first).flatMap { head in
+                [head.blockId] + head.folded.filter { $0.depth == head.getIndent() }.map(\.id)
+            }
+        }) ?? []
+    }
+
+    static func setStyle(_ style: BlockText.Style, of ids: Set<String>, in editor: Editor) {
+        try? editor.update {
+            for block in topLevelBlocks() where ids.contains(block.blockId) && !block.kind.isOpaque {
+                try block.setKind(.text(style: style.raw))
+            }
+        }
+    }
+
+    /// Bold and the like on the blocks' whole text: on for all of them unless every one has it already.
+    static func toggleFormat(_ type: TextFormatType, of ids: Set<String>, in editor: Editor) {
+        try? editor.update {
+            let texts = topLevelBlocks()
+                .filter { ids.contains($0.blockId) && !$0.kind.isOpaque }
+                .flatMap { $0.getChildren().compactMap { $0 as? TextNode } }
+            let on = !texts.allSatisfy { $0.getFormat().isTypeSet(type: type) }
+            for text in texts where text.getFormat().isTypeSet(type: type) != on {
+                _ = try text.setFormat(format: toggleTextFormatType(format: text.getFormat(), type: type, alignWithFormat: nil))
+            }
+        }
+    }
+
+    /// Runs `apply` with each text block's whole text selected, as one undo step.
+    static func forEachWholeBlock(_ ids: Set<String>, in editor: Editor, _ apply: (RangeSelection) throws -> Void) {
+        try? editor.update {
+            for block in topLevelBlocks() where ids.contains(block.blockId) && !block.kind.isOpaque {
+                _ = try block.selectStart()
+                try LexicalPageMapper.select(block, 0, block, (block.getTextContent() as NSString).length)
+                guard let selection = try getSelection() as? RangeSelection else { continue }
+                try apply(selection)
+            }
+        }
+    }
+
+    /// Each selected block with the blocks nested under it, in page order. A block nested under another selected
+    /// one is already part of that one's unit.
+    private static func units(of ids: Set<String>, in all: [BlockNode]) -> [ArraySlice<BlockNode>] {
+        var units: [ArraySlice<BlockNode>] = []
+        var index = 0
+        while index < all.count {
+            guard ids.contains(all[index].blockId) else {
+                index += 1
+                continue
+            }
+            let unit = nestedRun(all, at: index)
+            units.append(unit)
+            index += unit.count
+        }
+        return units
+    }
+
+    private static func shiftDepth(of node: BlockNode, by shift: Int) throws {
+        guard shift != 0 else { return }
+        _ = try node.setIndent(node.getIndent() + shift)
+        if !node.folded.isEmpty {
+            try node.setFolded(node.folded.map { var hidden = $0; hidden.depth += shift; return hidden })
+        }
+    }
+
+    private static func topLevelBlocks() -> [BlockNode] {
+        (getRoot()?.getChildren() ?? []).compactMap { $0 as? BlockNode }
     }
 
     /// The block at `index` and the blocks nested under it.

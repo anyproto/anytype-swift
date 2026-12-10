@@ -6,6 +6,7 @@ import OSLog
 import Services
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 struct LexicalEditorView: View {
     let data: EditorPageObject
@@ -52,7 +53,8 @@ struct LexicalEditorView: View {
             },
             pickLink: { linkPicker = $0 },
             showScreen: { [output] in output?.showEditorScreen(data: $0) },
-            showLegacyEditor: { showsLegacyEditor = true }
+            showLegacyEditor: { showsLegacyEditor = true },
+            pickPage: { [output] in output?.showBlockObjectSearch(data: $0) }
         )
     }
 }
@@ -64,6 +66,7 @@ struct LexicalEditorRoutes {
     let pickLink: (LinkToObjectSearchModuleData) -> Void
     let showScreen: (ScreenData) -> Void
     let showLegacyEditor: () -> Void
+    let pickPage: (BlockObjectSearchData) -> Void
 }
 
 private struct LexicalEditorRepresentable: UIViewControllerRepresentable {
@@ -98,6 +101,10 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
     private var fileActionsService: any FileActionsServiceProtocol
     @Injected(\.accountManager)
     private var accountManager: any AccountManagerProtocol
+    @Injected(\.pasteboardHelper)
+    private var pasteboardHelper: any PasteboardHelperProtocol
+    @Injected(\.pasteboardMiddleService)
+    private var pasteboardMiddleware: any PasteboardMiddlewareServiceProtocol
 
     private let data: EditorPageObject
     private let history = EditorHistoryPlugin()
@@ -108,6 +115,7 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
     private let numbers = ListNumbers()
     private let attachments = AttachmentPicker()
     private lazy var chevrons = FoldChevrons(textView: lexicalView.textView, editor: editor)
+    private lazy var blockSelection = BlockSelection(textView: lexicalView.textView)
     private var document: (any BaseDocumentProtocol)?
     private var executor: BlockOpExecutor?
     /// The page as the middleware has it once every op we've queued lands. Local edits are diffed against it.
@@ -123,6 +131,8 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
     /// The next typed "/" or "@" came from a button, so it opens its card even straight after a word.
     private var triggeredByButton = false
     private var typeTitleWhenEditable = false
+    /// Where the caret goes once a middleware paste shows up in the page.
+    private var caretAfterPaste: LexicalPageMapper.Caret?
     private var mentionSearch: Task<Void, Never>?
     /// Whether the keyboard was already up when the current tap began: a tap on a link then only places the caret.
     private var wasEditingBeforeTap = false
@@ -169,6 +179,7 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         chevrons.update()
+        blockSelection.refresh()
     }
 
     // MARK: Setup
@@ -193,6 +204,18 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
         lexicalView.frame = view.bounds
         lexicalView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(lexicalView)
+        setUpBlockSelection()
+    }
+
+    private func setUpBlockSelection() {
+        blockSelection.canSelect = { [weak self] in
+            self?.executor != nil && self?.document?.permissions.canEditBlocks == true
+        }
+        blockSelection.onChange = { [weak self] in self?.blockSelectionChanged() }
+        blockSelection.onMove = { [weak self] ids, beforeId in
+            guard let self else { return }
+            BlockCommands.moveBlocks(ids, before: beforeId, in: editor)
+        }
     }
 
     private func setUpEditor() {
@@ -206,6 +229,10 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
             anytypeAssertionFailure("Lexical editor setup failed", info: ["error": "\(error)"])
         }
         EditingRules.register(on: editor)
+        _ = editor.registerCommand(type: .paste, listener: { [weak self] payload in
+            guard let pasteboard = payload as? UIPasteboard else { return false }
+            return MainActor.assumeIsolated { self?.pasteFromOutside(pasteboard) ?? false }
+        }, priority: .High)
         _ = editor.registerUpdateListener { [weak self] state, _, dirtyNodes in
             // After every listener has run, so the history plugin has recorded this update.
             let textChanged = !dirtyNodes.isEmpty
@@ -225,8 +252,14 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
         case .endEditing:
             showFormatPanel(false)
             lexicalView.textView.resignFirstResponder()
+            blockSelection.clear()
         case let .showFormatPanel(show): showFormatPanel(show)
+        case let .setStyle(style) where blockSelection.isActive:
+            chrome.isPickingBlockStyle = false
+            BlockCommands.setStyle(style, of: Set(blockSelection.ids), in: editor)
         case let .setStyle(style): BlockCommands.setStyle(style, in: editor)
+        case let .toggle(format) where blockSelection.isActive: BlockCommands.toggleFormat(format.lexical, of: Set(blockSelection.ids), in: editor)
+        case let .setColor(color, background) where blockSelection.isActive: setColorOfBlocks(color, background: background)
         case let .indent(delta): BlockCommands.indent(delta, in: editor)
         case let .move(direction): BlockCommands.move(direction, in: editor)
         case let .toggle(format): BlockCommands.toggleFormat(format.lexical, in: editor)
@@ -250,7 +283,61 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
         case .searchEverywhere:
             showFind(false)
             routes.searchEverywhere()
+        case let .showBlockStyles(show): chrome.isPickingBlockStyle = show
+        case .copyBlocks: copyBlocks()
+        case .duplicateBlocks:
+            BlockCommands.duplicateBlocks(Set(blockSelection.ids), in: editor)
+            blockSelection.clear()
+        case .moveBlocksToPage: moveBlocksToPage()
+        case .deleteBlocks:
+            BlockCommands.deleteBlocks(Set(blockSelection.ids), in: editor)
+            blockSelection.clear()
         }
+    }
+
+    // MARK: Block selection
+
+    private func blockSelectionChanged() {
+        chrome.selectedBlockCount = blockSelection.ids.count
+        if blockSelection.isActive {
+            showFormatPanel(false)
+            lexicalView.textView.resignFirstResponder()
+        } else {
+            chrome.isPickingBlockStyle = false
+            chrome.isFormatPanelShown = false
+        }
+        // No caret or text selection while blocks are highlighted, so a tap picks a block instead.
+        lexicalView.textView.isSelectable = !blockSelection.isActive
+        updateEditable()
+    }
+
+    private func setColorOfBlocks(_ color: MiddlewareColor?, background: Bool) {
+        let type = background ? LexicalMarks.backgroundColor : LexicalMarks.textColor
+        let key = color.map { MarkKey(type: type, param: $0.rawValue) }
+        BlockCommands.forEachWholeBlock(Set(blockSelection.ids), in: editor) { _ in try LexicalMarks.set(key, replacing: [type]) }
+    }
+
+    private func copyBlocks() {
+        guard let copy = BlockCommands.encodeBlocks(Set(blockSelection.ids), in: editor) else { return }
+        UIPasteboard.general.items = [["x-lexical-nodes": copy.nodes], [UTType.utf8PlainText.identifier: copy.text]]
+        blockSelection.clear()
+    }
+
+    /// The middleware moves the blocks; the page then loses them like any remote change.
+    private func moveBlocksToPage() {
+        guard let document, let executor else { return }
+        let ids = BlockCommands.movableIds(Set(blockSelection.ids), in: editor)
+        routes.pickPage(BlockObjectSearchData(
+            title: Loc.moveTo,
+            spaceId: document.spaceId,
+            excludedObjectIds: [document.objectId],
+            excludedLayouts: DetailsLayout.fileAndMediaLayouts + DetailsLayout.listLayouts + [.participant, .objectType],
+            onSelect: { [weak self, blockService] details in
+                self?.flush()
+                executor.enqueue { try await blockService.moveToPage(objectId: document.objectId, blockIds: ids, pageId: details.id) }
+                self?.blockSelection.clear()
+            }
+        ))
     }
 
     // MARK: Slash and mention
@@ -271,7 +358,14 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
         triggeredByButton = true
         try? editor.update {
             if placeAtEnd { try selectEmptyLastBlock() }
-            try (getSelection() as? RangeSelection)?.insertText(String(character))
+            guard let selection = try getSelection() as? RangeSelection else { return }
+            // Typing would replace highlighted text, so the trigger goes after it instead.
+            if !selection.isCollapsed() {
+                let end = try selection.isBackward() ? selection.anchor : selection.focus
+                selection.anchor.updatePoint(key: end.key, offset: end.offset, type: end.type)
+                selection.focus.updatePoint(key: end.key, offset: end.offset, type: end.type)
+            }
+            try selection.insertText(String(character))
         }
     }
 
@@ -697,6 +791,11 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
 
     /// Notes' Format panel takes the keyboard's place; closing it brings the keyboard back.
     private func showFormatPanel(_ show: Bool) {
+        // Highlighted blocks have no keyboard to swap out; the panel floats above the page.
+        if blockSelection.isActive {
+            chrome.isFormatPanelShown = show
+            return
+        }
         let textView = lexicalView.textView
         guard textView.isEditable, chrome.isFormatPanelShown != show else { return }
         chrome.isFormatPanelShown = show
@@ -741,6 +840,7 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
         chrome.backgroundColor = current?.3
         updateCards(textChanged: textChanged)
         chevrons.update()
+        blockSelection.refresh()
         if chrome.find.isShown, textChanged { find() }
     }
 
@@ -756,6 +856,9 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
 
     /// A tap in a checkbox's margin toggles it. The tap still places the caret, as in any text.
     @objc private func tapped(_ gesture: UITapGestureRecognizer) {
+        if blockSelection.isActive {
+            return blockSelection.tap(at: gesture.location(in: lexicalView.textView))
+        }
         if !wasEditingBeforeTap, openTarget(at: gesture.location(in: lexicalView.textView)) {
             // The tap also started editing, which following a link shouldn't.
             DispatchQueue.main.async { self.lexicalView.textView.resignFirstResponder() }
@@ -897,6 +1000,7 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
         let merged = Merge.merge(base: shadow, theirs: incoming, mine: mine)
         if merged != mine {
             show(merged)
+            placeCaretAfterPaste()
         }
         self.shadow = incoming
         flush()
@@ -948,12 +1052,72 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
 
     private func updateEditable() {
         let textView = lexicalView.textView
-        textView.isEditable = executor != nil && document?.permissions.canEditBlocks == true
+        textView.isEditable = executor != nil && document?.permissions.canEditBlocks == true && !blockSelection.isActive
         // A page's permissions can arrive after it's shown.
         guard textView.isEditable, typeTitleWhenEditable else { return }
         typeTitleWhenEditable = false
         textView.becomeFirstResponder()
         try? editor.update { _ = try (getRoot()?.getFirstChild() as? ElementNode)?.selectStart() }
+    }
+
+    // MARK: Paste
+
+    private struct PasteTarget {
+        let blockId: String
+        let range: NSRange
+    }
+
+    /// Lexical pastes its own copies and a single line of text. Anything richer (blocks from Anytype's other apps,
+    /// a web page, Markdown, files) goes to the middleware, which turns it into blocks as the old editor does.
+    private func pasteFromOutside(_ pasteboard: UIPasteboard) -> Bool {
+        guard let executor, needsMiddleware(pasteboard), let target = try? pasteTarget() else { return false }
+        // The middleware pastes into the block as it has it, so what was typed goes first.
+        flush()
+        executor.enqueue { [weak self] in await self?.paste(into: target) }
+        return true
+    }
+
+    private func needsMiddleware(_ pasteboard: UIPasteboard) -> Bool {
+        // Lexical's copy is two items, rich text then its nodes, so every item is checked, not just the first.
+        let holds = { pasteboard.contains(pasteboardTypes: [$0], inItemSet: nil) }
+        guard !holds("x-lexical-nodes") else { return false }
+        if holds(UTType.blockSlot.identifier) || holds(UTType.html.identifier) || pasteboard.hasImages { return true }
+        return pasteboard.string?.contains(where: \.isNewline) ?? false
+    }
+
+    /// The caret or a selection within one text block. A selection across blocks is left to Lexical.
+    private func pasteTarget() throws -> PasteTarget? {
+        guard let selection = try getSelection() as? RangeSelection,
+              let block = try selection.anchor.getNode().getTopLevelElement() as? BlockNode,
+              !block.kind.isOpaque,
+              try selection.focus.getNode().getTopLevelElement()?.key == block.key else { return nil }
+        let anchor = try LexicalPageMapper.offset(of: selection.anchor, in: block)
+        let focus = try LexicalPageMapper.offset(of: selection.focus, in: block)
+        return PasteTarget(blockId: block.blockId, range: NSRange(location: min(anchor, focus), length: abs(focus - anchor)))
+    }
+
+    private func paste(into target: PasteTarget) async {
+        guard let document else { return }
+        let task = PasteboardTask(
+            objectId: document.objectId,
+            spaceId: document.spaceId,
+            pasteboardHelper: pasteboardHelper,
+            pasteboardMiddlewareService: pasteboardMiddleware,
+            context: .focused(blockId: target.blockId, range: target.range)
+        )
+        guard let result = try? await task.start() else { return }
+        // Pasted blocks put the caret at the end of the last one; pasted text, after itself.
+        if result.isSameBlockCaret || result.blockIds.isEmpty {
+            caretAfterPaste = .init(blockId: target.blockId, offset: result.caretPosition)
+        } else {
+            caretAfterPaste = result.blockIds.last.map { .init(blockId: $0, offset: .max) }
+        }
+    }
+
+    private func placeCaretAfterPaste() {
+        guard let caret = caretAfterPaste else { return }
+        caretAfterPaste = nil
+        try? editor.update { try LexicalPageMapper.restore(caret) }
     }
 
     // MARK: Editor → middleware

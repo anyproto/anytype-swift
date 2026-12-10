@@ -32,12 +32,12 @@ enum EditingRules {
     private static func checkBlock(_ node: Node) throws {
         guard let block = node as? BlockNode, block.isAttached() else { return }
         if block.blockId.isEmpty {
-            // A copy from Lexical's own copy and paste. A non-text block can't be recreated from a copy, so it's dropped.
-            if block.kind.isOpaque {
+            // A copy from Lexical's own copy and paste gets new ids. A non-text block that can't be recreated is dropped.
+            guard canRecreate(block.kind) else {
                 try block.remove()
                 return
             }
-            try block.setBlockId(BlockIdGenerator.mint())
+            try adoptCopy(block)
         }
         if block.kind.isOpaque {
             try lockOpaque(block)
@@ -45,6 +45,22 @@ enum EditingRules {
         if block.isAttached() {
             try BlockFolding.unfoldIfOutgrown(around: block)
         }
+    }
+
+    private static func adoptCopy(_ block: BlockNode) throws {
+        try block.setBlockId(BlockIdGenerator.mint())
+        for case let card as BlockCardNode in block.getChildren() {
+            try card.setBlockId(block.blockId)
+        }
+        let folded = block.folded.filter { canRecreate($0.kind) }.map {
+            FlatBlock(id: BlockIdGenerator.mint(), depth: $0.depth, kind: $0.kind, text: $0.text, marks: $0.marks, checked: $0.checked)
+        }
+        try block.setFolded(folded)
+    }
+
+    private static func canRecreate(_ kind: FlatBlock.Kind) -> Bool {
+        guard case let .opaque(tag) = kind else { return true }
+        return BlockContent(lexicalTag: tag) != nil
     }
 
     /// A non-text block holds only its card. Text that lands in it moves to a new text block below it,

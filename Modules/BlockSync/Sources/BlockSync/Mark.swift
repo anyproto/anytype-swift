@@ -1,5 +1,5 @@
 /// A middleware text mark. `type` is the middleware's raw mark type; offsets are UTF-16, as in the middleware.
-public struct Mark: Hashable, Sendable {
+public struct Mark: Hashable, Sendable, Codable {
     public var key: MarkKey
     public var range: Range<Int>
 
@@ -15,7 +15,7 @@ public struct Mark: Hashable, Sendable {
 }
 
 /// What a mark applies, without where: two marks with equal keys covering touching ranges are one mark.
-public struct MarkKey: Hashable, Comparable, Sendable {
+public struct MarkKey: Hashable, Comparable, Sendable, Codable {
     public var type: Int
     public var param: String
 

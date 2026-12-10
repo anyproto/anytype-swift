@@ -37,6 +37,12 @@ enum EditorCommand {
     case showSyncStatus
     /// Opens Anytype's search across all objects.
     case searchEverywhere
+    /// What the bar does to the highlighted blocks.
+    case showBlockStyles(Bool)
+    case copyBlocks
+    case duplicateBlocks
+    case moveBlocksToPage
+    case deleteBlocks
 }
 
 /// What the Notes-style bars show. The controller keeps it current; the bars send commands back through `run`.
@@ -56,6 +62,10 @@ final class LexicalEditorChrome {
     var textColor: MiddlewareColor?
     var backgroundColor: MiddlewareColor?
     var syncStatus: SyncStatusData?
+    /// How many blocks are highlighted; zero unless whole blocks are being selected.
+    var selectedBlockCount = 0
+    /// The "Turn into" list for the highlighted blocks is open.
+    var isPickingBlockStyle = false
     var find = FindState()
     @ObservationIgnored var run: (EditorCommand) -> Void = { _ in }
 }

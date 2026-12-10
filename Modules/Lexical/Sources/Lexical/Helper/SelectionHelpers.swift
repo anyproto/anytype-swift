@@ -25,7 +25,7 @@ public func cloneWithProperties<T: Node>(node: T) throws -> Node {
   {
     latestCloneNode.children = latestElementNode.children
     latestCloneNode.direction = latestElementNode.direction
-    //    latestCloneNode.indent = latestElementNode.indent
+    latestCloneNode.indent = latestElementNode.indent // ANYTYPE: a copy keeps its nesting
     //    latestCloneNode.format = latestElementNode.format
     return latestCloneNode
     //  } else if ($isDecoratorNode(latest) && $isDecoratorNode(clone)) {

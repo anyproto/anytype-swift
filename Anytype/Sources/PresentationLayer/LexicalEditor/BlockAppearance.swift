@@ -7,7 +7,7 @@ import UIKit
 /// backgrounds drawn beside the text. Markers are drawn rather than typed, so they're never part of the text.
 enum BlockAppearance {
     static let markerKey = NSAttributedString.Key("anytypeBlockMarker")
-    /// On every text block, so its first line can be found in the text view.
+    /// On every block, so it can be found in the text view.
     static let blockKey = NSAttributedString.Key("anytypeBlockId")
     static let indentSize = 24
     /// Notes' softer text: black at two thirds, white at two thirds in dark mode.
@@ -23,7 +23,7 @@ enum BlockAppearance {
 
     static func attributes(kind: FlatBlock.Kind, checked: Bool, blockId: String) -> [NSAttributedString.Key: Any] {
         guard case let .text(raw) = kind, let style = BlockText.Style(raw: raw) else {
-            return [.font: body]
+            return [.font: body, blockKey: blockId]
         }
         var attributes: [NSAttributedString.Key: Any] = [
             .font: font(for: style), .foregroundColor: ink, .lineSpacing: lineSpacing, blockKey: blockId,

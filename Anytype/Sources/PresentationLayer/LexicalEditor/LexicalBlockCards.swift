@@ -25,7 +25,20 @@ final class BlockCardNode: DecoratorNode {
 
     required init(from decoder: any Decoder) throws {
         blockId = ""
+        tag = try decoder.container(keyedBy: CodingKeys.self).decodeIfPresent(String.self, forKey: .tag) ?? ""
         try super.init(from: decoder)
+    }
+
+    override func encode(to encoder: any Encoder) throws {
+        try super.encode(to: encoder)
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(tag, forKey: .tag)
+    }
+
+    func setBlockId(_ id: String) throws { try getWritable().blockId = id }
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "anytypeTag"
     }
 
     override class func getType() -> NodeType { nodeType }

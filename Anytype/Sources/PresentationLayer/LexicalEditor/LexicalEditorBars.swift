@@ -14,7 +14,7 @@ struct LexicalTopBar: View {
         HStack(spacing: 10) {
             GlassIconButton(symbol: "chevron.left", label: "Back", action: back)
             Spacer()
-            if chrome.isEditing {
+            if showsEditingButtons {
                 HStack(spacing: 0) {
                     BarIcon(symbol: "arrow.uturn.backward", label: "Undo") { chrome.run(.undo) }.disabled(!chrome.canUndo)
                     BarIcon(symbol: "arrow.uturn.forward", label: "Redo") { chrome.run(.redo) }.disabled(!chrome.canRedo)
@@ -23,13 +23,16 @@ struct LexicalTopBar: View {
                 .glassEffectInteractiveIOS26(in: Capsule())
             }
             pill
-            if chrome.isEditing {
+            if showsEditingButtons {
                 GlassIconButton(symbol: "checkmark", label: "Done", prominent: true) { chrome.run(.endEditing) }
             }
         }
         .padding(.horizontal, 16)
         .padding(.top, 4)
     }
+
+    /// Typing, or acting on highlighted blocks.
+    private var showsEditingButtons: Bool { chrome.isEditing || chrome.selectedBlockCount > 0 }
 
     private var pill: some View {
         HStack(spacing: 0) {
@@ -63,7 +66,9 @@ struct LexicalBottomBar: View {
 
     var body: some View {
         Group {
-            if chrome.isFormatPanelShown {
+            if chrome.selectedBlockCount > 0 {
+                blockActions
+            } else if chrome.isFormatPanelShown {
                 EmptyView()
             } else if chrome.find.isShown {
                 LexicalFindBar(chrome: chrome)
@@ -89,6 +94,28 @@ struct LexicalBottomBar: View {
         }
         .padding(.horizontal, 12)
         .padding(.bottom, 8)
+    }
+
+    /// While blocks are highlighted: their bar, or the list or panel it opened.
+    @ViewBuilder
+    private var blockActions: some View {
+        if chrome.isPickingBlockStyle {
+            LexicalBlockStyleCard(chrome: chrome)
+        } else if chrome.isFormatPanelShown {
+            LexicalFormatPanel(chrome: chrome, showsLink: false)
+        } else {
+            HStack(spacing: 0) {
+                SlashIcon { chrome.run(.showBlockStyles(true)) }
+                BarIcon(symbol: "textformat", label: "Format") { chrome.run(.showFormatPanel(true)) }
+                BarIcon(symbol: "doc.on.doc", label: "Copy") { chrome.run(.copyBlocks) }
+                BarIcon(symbol: "plus.square.on.square", label: "Duplicate") { chrome.run(.duplicateBlocks) }
+                BarIcon(symbol: "arrowshape.turn.up.right", label: "Move to") { chrome.run(.moveBlocksToPage) }
+                BarIcon(symbol: "trash", label: "Delete", tint: .red) { chrome.run(.deleteBlocks) }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 56)
+            .glassEffectInteractiveIOS26(in: Capsule())
+        }
     }
 
     private var ribbon: some View {
@@ -144,6 +171,25 @@ struct LexicalSlashCard: View {
                 Image(systemName: command.symbol)
                     .font(.system(size: 17))
                     .foregroundStyle(command == .delete ? Color.red : Color.Control.accent100)
+            }
+        }
+    }
+}
+
+/// The block kinds the highlighted blocks can be turned into.
+struct LexicalBlockStyleCard: View {
+    let chrome: LexicalEditorChrome
+
+    var body: some View {
+        PickerCard(title: "Turn into", close: { chrome.run(.showBlockStyles(false)) }) {
+            ForEach(SlashCommand.allCases.filter { $0.style != nil }) { command in
+                Button { command.style.map { chrome.run(.setStyle($0)) } } label: {
+                    CardRow(title: command.title) {
+                        Image(systemName: command.symbol)
+                            .font(.system(size: 17))
+                            .foregroundStyle(Color.Control.accent100)
+                    }
+                }
             }
         }
     }
@@ -324,6 +370,8 @@ struct LexicalFindBar: View {
 /// place, floating with rounded corners.
 struct LexicalFormatPanel: View {
     let chrome: LexicalEditorChrome
+    /// A link needs a stretch of text, so it's left out for whole blocks.
+    var showsLink = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -334,7 +382,7 @@ struct LexicalFormatPanel: View {
             }
             Segments(items: InlineFormat.allCases.map { format in
                 .init(symbol: format.symbol, isOn: chrome.formats.contains(format)) { chrome.run(.toggle(format)) }
-            } + [.init(symbol: "link", isOn: false) { chrome.run(.editLink) }])
+            } + (showsLink ? [.init(symbol: "link", isOn: false) { chrome.run(.editLink) }] : []))
             ColorRow(title: "Text", selected: chrome.textColor, background: false, chrome: chrome)
             ColorRow(title: "Highlight", selected: chrome.backgroundColor, background: true, chrome: chrome)
         }
@@ -469,6 +517,7 @@ private struct BarIcon: View {
     var isOn = false
     /// The corner buttons while not typing, as big as Notes' ones.
     var large = false
+    var tint: Color?
     let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
 
@@ -477,7 +526,7 @@ private struct BarIcon: View {
             Image(systemName: symbol)
                 .font(.system(size: large ? 23 : 19))
                 .frame(width: large ? 56 : 44, height: large ? 52 : 44)
-                .foregroundStyle(isOn ? Color.Control.accent100 : isEnabled ? Color.primary : Color(.tertiaryLabel))
+                .foregroundStyle(isOn ? Color.Control.accent100 : !isEnabled ? Color(.tertiaryLabel) : tint ?? Color.primary)
         }
         .accessibilityLabel(label)
     }

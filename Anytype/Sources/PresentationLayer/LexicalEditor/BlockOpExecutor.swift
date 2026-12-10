@@ -11,7 +11,7 @@ final class BlockOpExecutor {
     private let onIdle: () -> Void
     private let onFailure: (any Error) -> Void
 
-    private var queue: [BlockOp] = []
+    private var queue: [Work] = []
     private var running = false
 
     init(
@@ -35,10 +35,20 @@ final class BlockOpExecutor {
         for op in ops {
             // A queued text save for the same block is outdated: only the latest text needs sending.
             if case let .setText(id, _, _) = op {
-                queue.removeAll { if case .setText(id, _, _) = $0 { true } else { false } }
+                queue.removeAll { if case .op(.setText(id, _, _)) = $0 { true } else { false } }
             }
-            queue.append(op)
+            queue.append(.op(op))
         }
+        start()
+    }
+
+    /// Runs `request` once everything queued before it has landed, e.g. a paste into a block just typed.
+    func enqueue(_ request: @escaping @MainActor () async throws -> Void) {
+        queue.append(.request(request))
+        start()
+    }
+
+    private func start() {
         guard !running, !queue.isEmpty else { return }
         running = true
         Task { await drain() }
@@ -46,9 +56,12 @@ final class BlockOpExecutor {
 
     private func drain() async {
         while !queue.isEmpty {
-            let op = queue.removeFirst()
+            let work = queue.removeFirst()
             do {
-                try await send(op)
+                switch work {
+                case let .op(op): try await send(op)
+                case let .request(request): try await request()
+                }
             } catch {
                 queue.removeAll()
                 running = false
@@ -83,6 +96,11 @@ final class BlockOpExecutor {
         case let .delete(ids):
             try await blockService.delete(contextId: contextId, blockIds: ids)
         }
+    }
+
+    private enum Work {
+        case op(BlockOp)
+        case request(@MainActor () async throws -> Void)
     }
 
     enum ExecutorError: Error {

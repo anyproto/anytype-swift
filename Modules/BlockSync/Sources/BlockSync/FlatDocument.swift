@@ -1,6 +1,6 @@
 /// One block of a page, flattened: its place in the tree is just its depth in a pre-order list.
-public struct FlatBlock: Equatable, Sendable {
-    public enum Kind: Hashable, Sendable {
+public struct FlatBlock: Equatable, Sendable, Codable {
+    public enum Kind: Hashable, Sendable, Codable {
         /// A text block. `style` is the middleware's raw text style.
         case text(style: Int)
         /// Anything else (file, divider, bookmark...). The editor never changes its content or nests under it.

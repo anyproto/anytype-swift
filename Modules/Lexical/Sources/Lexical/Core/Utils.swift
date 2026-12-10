@@ -46,7 +46,11 @@ private func internallyMarkChildrenAsDirty(
   status: DirtyStatusCause = .editorInitiated
 ) {
   for childKey in element.children {
-    editor.dirtyNodes[childKey] = status
+    // ANYTYPE: a child changed in this update stays marked as changed, so its transforms still run. Upstream
+    // downgraded it whenever its parent changed too, so most blocks of a multi-block paste skipped their transforms.
+    if editor.dirtyNodes[childKey] != .userInitiated {
+      editor.dirtyNodes[childKey] = status
+    }
     if let childElement = nodeMap[childKey] as? ElementNode {
       internallyMarkChildrenAsDirty(element: childElement, nodeMap: nodeMap, editor: editor)
     }
