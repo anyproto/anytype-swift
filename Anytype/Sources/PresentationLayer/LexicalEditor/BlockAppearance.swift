@@ -7,6 +7,8 @@ import UIKit
 /// backgrounds drawn beside the text. Markers are drawn rather than typed, so they're never part of the text.
 enum BlockAppearance {
     static let markerKey = NSAttributedString.Key("anytypeBlockMarker")
+    /// On every text block, so its first line can be found in the text view.
+    static let blockKey = NSAttributedString.Key("anytypeBlockId")
     static let indentSize = 24
 
     static var titleAttributes: [NSAttributedString.Key: Any] { [
@@ -16,12 +18,9 @@ enum BlockAppearance {
 
     static func attributes(kind: FlatBlock.Kind, checked: Bool, blockId: String) -> [NSAttributedString.Key: Any] {
         guard case let .text(raw) = kind, let style = BlockText.Style(raw: raw) else {
-            if case let .opaque(tag) = kind {
-                return [.font: body, .foregroundColor: UIColor.secondaryLabel, markerKey: Marker.opaque(tag).value(blockId)]
-            }
             return [.font: body]
         }
-        var attributes: [NSAttributedString.Key: Any] = [.font: font(for: style), .foregroundColor: UIColor.label]
+        var attributes: [NSAttributedString.Key: Any] = [.font: font(for: style), .foregroundColor: UIColor.label, blockKey: blockId]
         if let marker = Marker(style: style, checked: checked) {
             attributes[markerKey] = marker.value(blockId)
             attributes[.paddingHead] = marker.padding
@@ -61,9 +60,9 @@ enum BlockAppearance {
                 return
             }
             guard let symbol = marker.symbol(numbers: numbers, blockId: Marker.blockId(in: value)) else { return }
-            let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: marker.color]
+            let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor.label]
             let size = (symbol as NSString).size(withAttributes: attributes)
-            let x = marker.isLabel ? textStart + 24 : textStart - marker.padding + (marker.padding - size.width) / 2 - 2
+            let x = textStart - marker.padding + (marker.padding - size.width) / 2 - 2
             (symbol as NSString).draw(at: CGPoint(x: x, y: baseline - font.ascender), withAttributes: attributes)
         }
     }
@@ -95,7 +94,7 @@ enum BlockAppearance {
     }
 
     // Where the first line's text begins, in drawing coordinates.
-    private static func textStartX(layoutManager: NSLayoutManager, characterIndex: Int, firstLine: CGRect) -> CGFloat {
+    static func textStartX(layoutManager: NSLayoutManager, characterIndex: Int, firstLine: CGRect) -> CGFloat {
         let style = layoutManager.textStorage?.attribute(.paragraphStyle, at: characterIndex, effectiveRange: nil) as? NSParagraphStyle
         let padding = layoutManager.textContainers.first?.lineFragmentPadding ?? 0
         return firstLine.minX + padding + (style?.firstLineHeadIndent ?? 0)
@@ -105,7 +104,7 @@ enum BlockAppearance {
 /// What is drawn for a block. Stored on its text as "kind|blockId": the id keeps each block's attribute run
 /// separate, so a block with line breaks gets one marker and two neighbouring quotes get two bars.
 enum Marker: Equatable {
-    case bullet, number, checkbox(Bool), toggle, quote, callout, code, opaque(String)
+    case bullet, number, checkbox(Bool), toggle, quote, callout, code
 
     init?(style: BlockText.Style, checked: Bool) {
         switch style {
@@ -131,9 +130,7 @@ enum Marker: Equatable {
         case "quote": self = .quote
         case "callout": self = .callout
         case "code": self = .code
-        default:
-            guard kind.hasPrefix("opaque:") else { return nil }
-            self = .opaque(String(kind.dropFirst("opaque:".count)))
+        default: return nil
         }
     }
 
@@ -150,7 +147,6 @@ enum Marker: Equatable {
         case .quote: "quote"
         case .callout: "callout"
         case .code: "code"
-        case let .opaque(tag): "opaque:\(tag)"
         }
         return "\(kind)|\(blockId)"
     }
@@ -161,18 +157,6 @@ enum Marker: Equatable {
         case .bullet, .number, .toggle: 26
         case .quote: 16
         case .callout, .code: 12
-        case .opaque: 0
-        }
-    }
-
-    var isLabel: Bool {
-        if case .opaque = self { true } else { false }
-    }
-
-    var color: UIColor {
-        switch self {
-        case .opaque: .secondaryLabel
-        default: .label
         }
     }
 
@@ -181,9 +165,7 @@ enum Marker: Equatable {
         case .bullet: "•"
         case .number: "\(numbers[blockId])."
         case .checkbox: nil
-        case .toggle: "▸"
-        case let .opaque(tag): tag
-        case .quote, .callout, .code: nil
+        case .toggle, .quote, .callout, .code: nil
         }
     }
 }

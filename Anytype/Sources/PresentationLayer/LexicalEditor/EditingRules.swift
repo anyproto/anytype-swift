@@ -10,6 +10,9 @@ enum EditingRules {
         _ = editor.addNodeTransform(nodeType: .paragraph, transform: adoptParagraph)
         _ = editor.addNodeTransform(nodeType: BlockNode.nodeType, transform: checkBlock)
         _ = editor.addNodeTransform(nodeType: TitleNode.nodeType, transform: checkTitle)
+        for command: CommandType in [.insertText, .insertParagraph, .paste, .cut, .deleteCharacter, .deleteWord, .deleteLine] {
+            _ = editor.registerCommand(type: command, listener: { _ in (try? BlockFolding.reveal()) ?? false }, priority: .Critical)
+        }
         _ = editor.registerCommand(type: .insertText, listener: { handleEnter($0) }, priority: .High)
         _ = editor.registerCommand(type: .insertParagraph, listener: { _ in handleEnter("\n") }, priority: .High)
         _ = editor.registerCommand(type: .deleteCharacter, listener: { _ in handleBackspace() }, priority: .High)
@@ -39,20 +42,23 @@ enum EditingRules {
         if block.kind.isOpaque {
             try lockOpaque(block)
         }
+        if block.isAttached() {
+            try BlockFolding.unfoldIfOutgrown(around: block)
+        }
     }
 
-    /// A non-text block holds only its placeholder. Text that lands in it moves to a new text block below it,
-    /// and if the placeholder was deleted, so is the block.
+    /// A non-text block holds only its card. Text that lands in it moves to a new text block below it,
+    /// and if the card was deleted, so is the block.
     private static func lockOpaque(_ block: BlockNode) throws {
         let children = block.getChildren()
-        let strays = children.filter { !isPlaceholder($0) }
+        let strays = children.filter { !($0 is BlockCardNode) }
         if !strays.isEmpty {
             let next = BlockNode(blockId: BlockIdGenerator.mint(), kind: BlockNode.textKind)
             _ = try block.insertAfter(nodeToInsert: next)
             _ = try next.setIndent(block.getIndent())
             try next.append(strays)
         }
-        if !children.contains(where: isPlaceholder) {
+        if !children.contains(where: { $0 is BlockCardNode }) {
             try block.remove()
         }
     }
@@ -145,15 +151,11 @@ enum EditingRules {
     }
 
     /// The block whose very start the caret is at.
-    private static func blockAtStart(_ selection: RangeSelection) -> BlockNode? {
+    static func blockAtStart(_ selection: RangeSelection) -> BlockNode? {
         let anchor = selection.anchor
         guard anchor.offset == 0, let node = try? anchor.getNode() else { return nil }
         if let block = node as? BlockNode { return block }
         guard node.getPreviousSibling() == nil else { return nil }
         return node.getParent() as? BlockNode
-    }
-
-    private static func isPlaceholder(_ node: Node) -> Bool {
-        (node as? TextNode)?.isToken() ?? false
     }
 }

@@ -57,8 +57,11 @@ extension FlatBlock {
         return BlockText.Style(raw: raw)
     }
 
-    /// The block as the middleware creates it.
-    var information: BlockInformation {
+    /// The block as the middleware creates it. Nil for a non-text block that can't be recreated from what's here.
+    var information: BlockInformation? {
+        if case let .opaque(tag) = kind {
+            return BlockContent(lexicalTag: tag).map { .empty(id: id, content: $0) }
+        }
         let style = textStyle ?? .text
         let content = BlockText(
             text: text, marks: marks.middleware, color: nil, contentType: style,
@@ -108,13 +111,15 @@ private extension BlockInformation {
     }
 }
 
-private extension BlockContent {
+extension BlockContent {
+    /// What the editor keeps of a non-text block. Dividers, links and uploaded files carry enough to create them again.
     var lexicalTag: String {
         switch self {
+        case let .file(file) where file.state == .done: "file:\(file.contentType.rawValue):\(file.metadata.targetObjectId)"
         case .file: "file"
-        case .divider: "divider"
+        case let .divider(divider): divider.style == .dots ? "divider:dots" : "divider"
         case .bookmark: "bookmark"
-        case .link: "link"
+        case let .link(link): "link:\(link.targetBlockID)"
         case .featuredRelations: "properties"
         case .relation: "property"
         case .dataView: "set"
@@ -122,6 +127,19 @@ private extension BlockContent {
         case .table, .tableColumn, .tableRow: "table"
         case .embed: "embed"
         default: "block"
+        }
+    }
+
+    init?(lexicalTag: String) {
+        let parts = lexicalTag.split(separator: ":").map(String.init)
+        switch (parts.first, parts.count) {
+        case ("divider", 1): self = .divider(BlockDivider(style: .line))
+        case ("divider", 2): self = .divider(BlockDivider(style: .dots))
+        case ("link", 2): self = .link(.empty(targetBlockID: parts[1]))
+        case ("file", 3):
+            guard let type = FileContentType(rawValue: parts[1]) else { return nil }
+            self = .file(BlockFile(metadata: FileMetadata(targetObjectId: parts[2]), contentType: type, state: .done))
+        default: return nil
         }
     }
 }

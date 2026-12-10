@@ -18,6 +18,10 @@ enum BlockCommands {
                 let nested = all[(index + 1)...].prefix { $0.getIndent() > depth }
                 for node in [block] + nested {
                     _ = try node.setIndent(node.getIndent() + delta)
+                    // The hidden blocks move in or out with their owner.
+                    if !node.folded.isEmpty {
+                        try node.setFolded(node.folded.map { var hidden = $0; hidden.depth += delta; return hidden })
+                    }
                     moved.insert(node.key)
                 }
             }
@@ -62,6 +66,7 @@ enum BlockCommands {
     static func deleteBlock(in editor: Editor) {
         try? editor.update {
             guard let block = selectedBlocks().first else { return }
+            try BlockFolding.unfold(block)
             let previous = block.getPreviousSibling() as? ElementNode
             try block.remove()
             _ = try previous?.selectEnd()
@@ -82,6 +87,29 @@ enum BlockCommands {
             guard let block = getRoot()?.getChildren().first(where: { ($0 as? BlockNode)?.blockId == blockId }) as? BlockNode else { return }
             try block.setChecked(!block.checked)
         }
+    }
+
+    /// Puts a non-text block at the caret: in place of an empty block, otherwise below it. The caret goes to the
+    /// text block under it, adding one if needed. Must run inside `editor.update`.
+    static func insertCard(_ content: BlockContent) throws {
+        guard let selection = try getSelection() as? RangeSelection,
+              let current = try selection.anchor.getNode().getTopLevelElement() else { return }
+        let tag = content.lexicalTag
+        let card = BlockNode(blockId: BlockIdGenerator.mint(), kind: .opaque(tag: tag))
+        try card.append([BlockCardNode(blockId: card.blockId, tag: tag)])
+        _ = try current.insertAfter(nodeToInsert: card)
+        _ = try card.setIndent(current.getIndent())
+        if let block = current as? BlockNode, !block.kind.isOpaque, block.isEmpty(), block.folded.isEmpty {
+            try block.remove()
+        }
+        if let next = card.getNextSibling() as? BlockNode, !next.kind.isOpaque, next.isEmpty() {
+            _ = try next.selectStart()
+            return
+        }
+        let next = BlockNode(blockId: BlockIdGenerator.mint(), kind: BlockNode.textKind)
+        _ = try card.insertAfter(nodeToInsert: next)
+        _ = try next.setIndent(card.getIndent())
+        _ = try next.selectStart()
     }
 
     /// The block at `index` and the blocks nested under it.

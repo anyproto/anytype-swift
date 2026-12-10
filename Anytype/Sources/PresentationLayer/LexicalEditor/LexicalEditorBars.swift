@@ -94,6 +94,7 @@ struct LexicalBottomBar: View {
                 BarIcon(symbol: "textformat", label: "Format") { chrome.run(.showFormatPanel(true)) }
                 ListMenu(chrome: chrome)
                 BarIcon(symbol: "at", label: "Mention") { chrome.run(.startMention) }
+                AttachMenu(chrome: chrome)
                 BarIcon(symbol: "decrease.indent", label: "Outdent") { chrome.run(.indent(-1)) }
                 BarIcon(symbol: "increase.indent", label: "Indent") { chrome.run(.indent(1)) }
                 BarIcon(symbol: "arrow.up.to.line", label: "Move up") { chrome.run(.move(-1)) }
@@ -390,7 +391,7 @@ private struct ColorRow: View {
 private struct ListMenu: View {
     let chrome: LexicalEditorChrome
 
-    private static let kinds: [SlashCommand] = [.checkbox, .bulleted, .numbered, .toggle]
+    private static let kinds: [SlashCommand] = [.checkbox, .bulleted, .numbered]
 
     var body: some View {
         let current = Self.kinds.first { $0.style == chrome.style }
@@ -409,6 +410,23 @@ private struct ListMenu: View {
                 .foregroundStyle(current == nil ? Color.primary : Color.Control.accent100)
         }
         .accessibilityLabel("List")
+    }
+}
+
+private struct AttachMenu: View {
+    let chrome: LexicalEditorChrome
+
+    var body: some View {
+        Menu {
+            Button { chrome.run(.attach(.photos)) } label: { Label("Photo or video", systemImage: "photo") }
+            Button { chrome.run(.attach(.files)) } label: { Label("File", systemImage: "doc") }
+        } label: {
+            Image(systemName: "paperclip")
+                .font(.system(size: 19))
+                .frame(width: 44, height: 44)
+                .foregroundStyle(Color.primary)
+        }
+        .accessibilityLabel("Attach")
     }
 }
 

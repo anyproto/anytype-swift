@@ -15,7 +15,7 @@ enum LexicalPageMapper {
             try node.append(try textNodes(text: title.text, marks: title.marks))
             try root.append([node])
         }
-        try root.append(document.blocks.map(blockNode))
+        try root.append(nodes(document.blocks))
     }
 
     /// The page as the editor holds it now.
@@ -27,14 +27,35 @@ enum LexicalPageMapper {
                 let content = Runs.join(runs(in: node))
                 title = FlatBlock(id: node.blockId, kind: .text(style: BlockText.Style.title.raw), text: content.text, marks: content.marks)
             } else if let node = child as? BlockNode {
-                let content = node.kind.isOpaque ? (text: "", marks: []) : Runs.join(runs(in: node))
-                blocks.append(FlatBlock(
-                    id: node.blockId, depth: node.getIndent(), kind: node.kind,
-                    text: content.text, marks: content.marks, checked: node.checked
-                ))
+                blocks.append(flatBlock(node))
+                blocks += node.folded
             }
         }
         return FlatDocument(anchorId: anchorId, title: title, blocks: blocks)
+    }
+
+    static func flatBlock(_ node: BlockNode) -> FlatBlock {
+        let content = node.kind.isOpaque ? (text: "", marks: []) : Runs.join(runs(in: node))
+        return FlatBlock(
+            id: node.blockId, depth: node.getIndent(), kind: node.kind,
+            text: content.text, marks: content.marks, checked: node.checked
+        )
+    }
+
+    /// Nodes for a run of blocks, folding the sections this device has folded.
+    static func nodes(_ blocks: [FlatBlock]) throws -> [BlockNode] {
+        var nodes: [BlockNode] = []
+        var index = 0
+        while index < blocks.count {
+            let node = try blockNode(blocks[index])
+            let hidden = BlockFolding.isMarkedFolded(blocks[index]) ? BlockFolding.section(of: index, in: blocks) : 0..<0
+            if !hidden.isEmpty {
+                try node.setFolded(Array(blocks[hidden]))
+            }
+            nodes.append(node)
+            index = hidden.isEmpty ? index + 1 : hidden.upperBound
+        }
+        return nodes
     }
 
     // MARK: Caret
@@ -119,19 +140,11 @@ enum LexicalPageMapper {
         switch block.kind {
         case .text:
             try node.append(try textNodes(text: block.text, marks: block.marks))
-        case .opaque:
-            try node.append([try placeholder()])
+        case let .opaque(tag):
+            try node.append([BlockCardNode(blockId: block.id, tag: tag)])
         }
         _ = try node.setIndent(block.depth)
         return node
-    }
-
-    /// A non-text block shows as one token character with its label drawn beside it. A one-character token
-    /// can't be typed into, so text can't overwrite the block.
-    static func placeholder() throws -> TextNode {
-        let token = TextNode(text: "▢")
-        _ = try token.setMode(mode: .token)
-        return token
     }
 
     private static func textNodes(text: String, marks: [Mark]) throws -> [Node] {

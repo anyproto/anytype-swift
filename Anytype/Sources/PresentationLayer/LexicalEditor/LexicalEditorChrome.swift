@@ -13,6 +13,7 @@ enum EditorCommand {
     case indent(Int)
     case move(Int)
     case toggle(InlineFormat)
+    case attach(AttachmentPicker.Source)
     /// Types a slash at the caret, or at the end of the page when nothing is being edited, which opens the slash card.
     case startSlash
     case closeSlash

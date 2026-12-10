@@ -4,8 +4,8 @@ import Services
 /// instead of more toolbar buttons.
 enum SlashCommand: CaseIterable, Identifiable {
     case text, title, heading, subheading
-    case checkbox, bulleted, numbered, toggle
-    case quote, callout, code
+    case checkbox, bulleted, numbered
+    case quote, callout, code, divider, linkToObject, newPage, photo, file
     case indent, outdent, moveUp, moveDown, delete
 
     enum Section: String, CaseIterable {
@@ -23,10 +23,14 @@ enum SlashCommand: CaseIterable, Identifiable {
         case .checkbox: "Checklist"
         case .bulleted: "Bulleted list"
         case .numbered: "Numbered list"
-        case .toggle: "Toggle"
         case .quote: "Quote"
         case .callout: "Callout"
         case .code: "Code"
+        case .divider: "Divider"
+        case .linkToObject: "Link to object"
+        case .newPage: "New page"
+        case .photo: "Photo or video"
+        case .file: "File"
         case .indent: "Indent"
         case .outdent: "Outdent"
         case .moveUp: "Move up"
@@ -44,10 +48,14 @@ enum SlashCommand: CaseIterable, Identifiable {
         case .checkbox: "checklist"
         case .bulleted: "list.bullet"
         case .numbered: "list.number"
-        case .toggle: "chevron.right.circle"
         case .quote: "text.quote"
         case .callout: "text.bubble"
         case .code: "chevron.left.forwardslash.chevron.right"
+        case .divider: "minus"
+        case .linkToObject: "link"
+        case .newPage: "doc.badge.plus"
+        case .photo: "photo"
+        case .file: "doc"
         case .indent: "increase.indent"
         case .outdent: "decrease.indent"
         case .moveUp: "arrow.up.to.line"
@@ -59,8 +67,8 @@ enum SlashCommand: CaseIterable, Identifiable {
     var section: Section {
         switch self {
         case .text, .title, .heading, .subheading: .style
-        case .checkbox, .bulleted, .numbered, .toggle: .lists
-        case .quote, .callout, .code: .blocks
+        case .checkbox, .bulleted, .numbered: .lists
+        case .quote, .callout, .code, .divider, .linkToObject, .newPage, .photo, .file: .blocks
         case .indent, .outdent, .moveUp, .moveDown, .delete: .actions
         }
     }
@@ -75,11 +83,10 @@ enum SlashCommand: CaseIterable, Identifiable {
         case .checkbox: .checkbox
         case .bulleted: .bulleted
         case .numbered: .numbered
-        case .toggle: .toggle
         case .quote: .quote
         case .callout: .callout
         case .code: .code
-        case .indent, .outdent, .moveUp, .moveDown, .delete: nil
+        case .divider, .linkToObject, .newPage, .photo, .file, .indent, .outdent, .moveUp, .moveDown, .delete: nil
         }
     }
 
@@ -93,10 +100,14 @@ enum SlashCommand: CaseIterable, Identifiable {
         case .checkbox: ["todo", "checkbox", "task"]
         case .bulleted: ["ul", "bullet"]
         case .numbered: ["ol", "number"]
-        case .toggle: ["collapse", "fold"]
         case .quote: ["blockquote"]
         case .callout: ["note", "tip"]
         case .code: ["monospace", "snippet"]
+        case .divider: ["hr", "line", "separator"]
+        case .linkToObject: ["linkto", "embed"]
+        case .newPage: ["page", "subpage"]
+        case .photo: ["image", "picture", "video"]
+        case .file: ["attachment", "pdf"]
         case .indent: ["tab", "nest"]
         case .outdent: ["unindent", "unnest"]
         case .moveUp, .moveDown: ["reorder"]

@@ -66,8 +66,8 @@ final class BlockOpExecutor {
         #endif
         switch op {
         case let .create(block, placement):
-            guard !block.kind.isOpaque else { throw ExecutorError.cannotCreateNonTextBlock }
-            _ = try await blockService.add(contextId: contextId, targetId: placement.target, info: block.information, position: placement.position)
+            guard let info = block.information else { throw ExecutorError.cannotCreateNonTextBlock }
+            _ = try await blockService.add(contextId: contextId, targetId: placement.target, info: info, position: placement.position)
         case let .move(id, placement):
             try await blockService.move(contextId: contextId, blockIds: [id], targetContextID: contextId, dropTargetID: placement.target, position: placement.position)
         case let .setText(id, text, marks):

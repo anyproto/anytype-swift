@@ -12,6 +12,8 @@ final class BlockNode: ElementNode {
     private(set) var blockId: String
     private(set) var kind: FlatBlock.Kind
     private(set) var checked: Bool
+    /// The blocks folded away under this one. They are part of the page, just not of the editor's text.
+    private(set) var folded: [FlatBlock] = []
 
     init(blockId: String, kind: FlatBlock.Kind, checked: Bool = false, key: NodeKey? = nil) {
         self.blockId = blockId
@@ -41,7 +43,9 @@ final class BlockNode: ElementNode {
     override class func getType() -> NodeType { nodeType }
 
     override func clone() -> Self {
-        Self(blockId: blockId, kind: kind, checked: checked, key: key)
+        let copy = Self(blockId: blockId, kind: kind, checked: checked, key: key)
+        copy.folded = folded
+        return copy
     }
 
     var textStyle: BlockText.Style? {
@@ -52,6 +56,7 @@ final class BlockNode: ElementNode {
     func setBlockId(_ id: String) throws { try getWritable().blockId = id }
     func setKind(_ kind: FlatBlock.Kind) throws { try getWritable().kind = kind }
     func setChecked(_ checked: Bool) throws { try getWritable().checked = checked }
+    func setFolded(_ folded: [FlatBlock]) throws { try getWritable().folded = folded }
 
     override func getAttributedStringAttributes(theme: Theme) -> [NSAttributedString.Key: Any] {
         BlockAppearance.attributes(kind: kind, checked: checked, blockId: blockId)

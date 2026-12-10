@@ -18,7 +18,7 @@ struct EditorPageView: View {
     }
 }
 
-private struct LegacyEditorPageView: View {
+struct LegacyEditorPageView: View {
     
     @StateObject private var stateModel: EditorPageViewState
     @Environment(\.dismiss) private var dismiss

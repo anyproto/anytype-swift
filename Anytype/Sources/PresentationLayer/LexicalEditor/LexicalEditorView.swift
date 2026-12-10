@@ -14,6 +14,7 @@ struct LexicalEditorView: View {
     @State private var settingsOutput: LexicalSettingsOutput
     @State private var globalSearch: GlobalSearchModuleData?
     @State private var linkPicker: LinkToObjectSearchModuleData?
+    @State private var showsLegacyEditor = false
     @Environment(\.dismiss) private var dismiss
 
     init(data: EditorPageObject, output: (any EditorPageModuleOutput)?) {
@@ -38,6 +39,7 @@ struct LexicalEditorView: View {
             }
         }
             .homeBottomPanelHidden(true, animated: false)
+            .sheet(isPresented: $showsLegacyEditor) { LegacyEditorPageView(data: data, output: output, showHeader: true).ignoresSafeArea() }
             .sheet(item: $globalSearch) { GlobalSearchView(data: $0) }
             .sheet(item: $linkPicker) { LinkToObjectSearchView(data: $0) { output?.showEditorScreen(data: $0) } }
     }
@@ -49,7 +51,8 @@ struct LexicalEditorView: View {
                 globalSearch = GlobalSearchModuleData(spaceId: data.spaceId) { output?.showEditorScreen(data: $0) }
             },
             pickLink: { linkPicker = $0 },
-            showScreen: { [output] in output?.showEditorScreen(data: $0) }
+            showScreen: { [output] in output?.showEditorScreen(data: $0) },
+            showLegacyEditor: { showsLegacyEditor = true }
         )
     }
 }
@@ -60,6 +63,7 @@ struct LexicalEditorRoutes {
     let searchEverywhere: () -> Void
     let pickLink: (LinkToObjectSearchModuleData) -> Void
     let showScreen: (ScreenData) -> Void
+    let showLegacyEditor: () -> Void
 }
 
 private struct LexicalEditorRepresentable: UIViewControllerRepresentable {
@@ -90,6 +94,8 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
     private var blockService: any BlockServiceProtocol
     @Injected(\.textServiceHandler)
     private var textService: any TextServiceProtocol
+    @Injected(\.fileActionsService)
+    private var fileActionsService: any FileActionsServiceProtocol
     @Injected(\.accountManager)
     private var accountManager: any AccountManagerProtocol
 
@@ -100,6 +106,8 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
     private let routes: LexicalEditorRoutes
     private lazy var formatPanel = makeFormatPanel()
     private let numbers = ListNumbers()
+    private let attachments = AttachmentPicker()
+    private lazy var chevrons = FoldChevrons(textView: lexicalView.textView, editor: editor)
     private var document: (any BaseDocumentProtocol)?
     private var executor: BlockOpExecutor?
     /// The page as the middleware has it once every op we've queued lands. Local edits are diffed against it.
@@ -157,6 +165,11 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
         #endif
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        chevrons.update()
+    }
+
     // MARK: Setup
 
     private static func makeTheme() -> Theme {
@@ -185,6 +198,7 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
         do {
             try editor.registerNode(nodeType: BlockNode.nodeType, class: BlockNode.self)
             try editor.registerNode(nodeType: TitleNode.nodeType, class: TitleNode.self)
+            try editor.registerNode(nodeType: BlockCardNode.nodeType, class: BlockCardNode.self)
             try BlockAppearance.registerDrawing(on: editor, numbers: numbers)
             LexicalMarks.register()
         } catch {
@@ -215,6 +229,7 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
         case let .indent(delta): BlockCommands.indent(delta, in: editor)
         case let .move(direction): BlockCommands.move(direction, in: editor)
         case let .toggle(format): BlockCommands.toggleFormat(format.lexical, in: editor)
+        case let .attach(source): attach(source)
         case .startSlash: startTrigger("/")
         case .closeSlash: dismissCard()
         case let .slash(command): runSlash(command)
@@ -360,8 +375,78 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
             case .moveUp: BlockCommands.move(-1, in: editor)
             case .moveDown: BlockCommands.move(1, in: editor)
             case .delete: BlockCommands.deleteBlock(in: editor)
+            case .divider: try BlockCommands.insertCard(.divider(BlockDivider(style: .line)))
             default: break
             }
+        }
+        // These need a screen or a request first, so they run once "/query" is gone.
+        switch command {
+        case .linkToObject: pickBlockLink()
+        case .newPage: createPage()
+        case .photo: attach(.photos)
+        case .file: attach(.files)
+        default: break
+        }
+    }
+
+    private func insertCard(_ content: BlockContent, at selected: NSRange) {
+        try? editor.update {
+            try (getSelection() as? RangeSelection)?.applySelectionRange(selected, affinity: .forward)
+            try BlockCommands.insertCard(content)
+        }
+    }
+
+    /// Uploads the picked photo or file to the space and puts it where the caret was.
+    private func attach(_ source: AttachmentPicker.Source) {
+        let textView = lexicalView.textView
+        let selected = textView.selectedRange
+        attachments.pick(source, from: self) { [weak self] picked in
+            Task { await self?.upload(picked, at: selected) }
+        }
+    }
+
+    private func upload(_ picked: FileUploadingSource, at selected: NSRange) async {
+        do {
+            let file = try await fileActionsService.uploadImage(
+                spaceId: data.spaceId, source: picked, origin: .none, createdInContext: data.objectId, createdInContextRef: ""
+            )
+            let metadata = FileMetadata(targetObjectId: file.id)
+            insertCard(.file(BlockFile(metadata: metadata, contentType: file.fileContentType, state: .done)), at: selected)
+        } catch {
+            lexicalLog.error("upload failed: \(error, privacy: .public)")
+            let alert = UIAlertController(title: "Couldn't add the file", message: error.localizedDescription, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "OK", style: .default))
+            present(alert, animated: true)
+        }
+    }
+
+    /// A link block to the picked object. A web address becomes a text link.
+    private func pickBlockLink() {
+        let textView = lexicalView.textView
+        let selected = textView.selectedRange
+        textView.resignFirstResponder()
+        routes.pickLink(LinkToObjectSearchModuleData(
+            spaceId: data.spaceId,
+            currentLinkUrl: nil,
+            currentLinkString: nil,
+            route: .link,
+            setLinkToObject: { [weak self] id in
+                self?.insertCard(.link(.empty(targetBlockID: id)), at: selected)
+            },
+            setLinkToUrl: { [weak self] url in
+                self?.applyLink(MarkKey(type: LexicalMarks.link, param: url.absoluteString), title: url.absoluteString, over: selected)
+            },
+            removeLink: {},
+            willShowNextScreen: nil
+        ))
+    }
+
+    private func createPage() {
+        let selected = lexicalView.textView.selectedRange
+        Task { [weak self, objectSearch] in
+            guard let details = try? await objectSearch.createObject(name: "") else { return }
+            self?.insertCard(.link(.empty(targetBlockID: details.id)), at: selected)
+            self?.routes.showScreen(details.screenData())
         }
     }
 
@@ -452,6 +537,23 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
         }
     }
 
+    /// Opens what a tapped card stands for. Anything else, like tables and sets, can only be edited in the old editor.
+    private func openCard(_ content: BlockContent) {
+        switch content {
+        case let .file(file): showObject(file.metadata.targetObjectId)
+        case let .link(link): showObject(link.targetBlockID)
+        case let .bookmark(bookmark):
+            if let url = bookmark.source?.url { UIApplication.shared.open(url) }
+        case .divider: break
+        default: routes.showLegacyEditor()
+        }
+    }
+
+    private func showObject(_ id: String) {
+        guard let details = document?.detailsStorage.get(id: id) else { return }
+        routes.showScreen(details.screenData())
+    }
+
     /// Opens what a tapped link or mention points at.
     private func openTarget(at point: CGPoint) -> Bool {
         let textView = lexicalView.textView
@@ -466,8 +568,7 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
             guard let url = URL(string: target.param) else { return false }
             UIApplication.shared.open(url)
         } else {
-            guard let details = document?.detailsStorage.get(id: target.param) else { return false }
-            routes.showScreen(details.screenData())
+            showObject(target.param)
         }
         return true
     }
@@ -475,6 +576,9 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
     // MARK: Find
 
     private func showFind(_ show: Bool) {
+        if show {
+            try? editor.update { try BlockFolding.unfoldAll() }
+        }
         guard chrome.find.isShown != show else { return }
         if show {
             closeCard()
@@ -576,7 +680,9 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
     /// The page is compared and sent here instead.
     private func replayHistory(_ command: CommandType) {
         editor.dispatchCommand(type: command)
-        editorDidUpdate(editor.getEditorState())
+        let state = editor.getEditorState()
+        try? state.read { BlockFolding.rememberCurrent() }
+        editorDidUpdate(state)
     }
 
     /// Notes' Format panel takes the keyboard's place; closing it brings the keyboard back.
@@ -624,6 +730,7 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
         chrome.textColor = current?.2
         chrome.backgroundColor = current?.3
         updateCards(textChanged: textChanged)
+        chevrons.update()
         if chrome.find.isShown, textChanged { find() }
     }
 
@@ -633,7 +740,8 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         wasEditingBeforeTap = lexicalView.textView.isFirstResponder
-        return true
+        // A fold button's tap is not a tap in the text.
+        return !(touch.view is UIButton)
     }
 
     /// A tap in a checkbox's margin toggles it. The tap still places the caret, as in any text.
@@ -677,6 +785,7 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
     @objc private func editingChanged() {
         chrome.isEditing = lexicalView.textView.isFirstResponder
         if !chrome.isEditing { showFormatPanel(false) }
+        chevrons.update()
     }
 
     @objc private func keyboardWillChangeFrame(_ notification: Foundation.Notification) {
@@ -712,6 +821,7 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
     private func open() async {
         let document = documentProvider.document(objectId: data.objectId, spaceId: data.spaceId, mode: data.mode)
         self.document = document
+        BlockCards(document: document) { [weak self] in self?.openCard($0) }.register(for: editor)
         do {
             try await document.open()
         } catch {
