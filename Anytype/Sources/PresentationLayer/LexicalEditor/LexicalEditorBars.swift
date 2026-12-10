@@ -459,7 +459,8 @@ private struct ListMenu: View {
             Image(systemName: current?.symbol ?? "list.bullet")
                 .font(.system(size: 19))
                 .frame(width: 44, height: 44)
-                .foregroundStyle(current == nil ? Color.primary : Color.Control.accent100)
+                .foregroundStyle(current == nil ? Color.primary : Color.white)
+                .activePill(current != nil)
         }
         .accessibilityLabel("List")
     }
@@ -526,9 +527,20 @@ private struct BarIcon: View {
             Image(systemName: symbol)
                 .font(.system(size: large ? 23 : 19))
                 .frame(width: large ? 56 : 44, height: large ? 52 : 44)
-                .foregroundStyle(isOn ? Color.Control.accent100 : !isEnabled ? Color(.tertiaryLabel) : tint ?? Color.primary)
+                .foregroundStyle(isOn ? Color.white : !isEnabled ? Color(.tertiaryLabel) : tint ?? Color.primary)
+                .activePill(isOn)
         }
         .accessibilityLabel(label)
+    }
+}
+
+private extension View {
+    /// Notes marks an active ribbon button with a white glyph on an accent pill, not by tint alone.
+    func activePill(_ isOn: Bool) -> some View {
+        background {
+            if isOn { Capsule().fill(Color.Control.accent100).padding(.vertical, 2) }
+        }
+        .animation(.snappy(duration: 0.2), value: isOn)
     }
 }
 
