@@ -3,7 +3,7 @@ import Services
 
 /// Inline formats from Notes' Format panel.
 enum InlineFormat: CaseIterable {
-    case bold, italic, underline, strikethrough
+    case bold, italic, underline, strikethrough, code
 }
 
 enum EditorCommand {

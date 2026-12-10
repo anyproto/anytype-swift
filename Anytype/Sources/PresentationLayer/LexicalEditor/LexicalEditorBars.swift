@@ -586,6 +586,7 @@ private extension InlineFormat {
         case .italic: "italic"
         case .underline: "underline"
         case .strikethrough: "strikethrough"
+        case .code: "chevron.left.forwardslash.chevron.right"
         }
     }
 }

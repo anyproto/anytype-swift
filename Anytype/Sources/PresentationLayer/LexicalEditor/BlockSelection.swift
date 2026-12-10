@@ -18,6 +18,7 @@ final class BlockSelection: NSObject, UIGestureRecognizerDelegate {
     private let highlights = CALayer()
     private var pressStart: CGPoint?
     private var drag: Drag?
+    private let slotFeedback = UISelectionFeedbackGenerator()
 
     init(textView: UITextView) {
         self.textView = textView
@@ -121,10 +122,12 @@ final class BlockSelection: NSObject, UIGestureRecognizerDelegate {
         guard var drag else { return }
         drag.screenY = point.y - textView.contentOffset.y
         drag.lifted.frame.origin.y = point.y - drag.grab
-        drag.slot = drag.slots.min { abs($0.y - point.y) < abs($1.y - point.y) }
-        if let slot = drag.slot {
+        let slot = drag.slots.min { abs($0.y - point.y) < abs($1.y - point.y) }
+        if let slot, slot.y != drag.slot?.y {
+            if drag.slot != nil { slotFeedback.selectionChanged() }
             drag.indicator.frame.origin.y = slot.y - 1
         }
+        drag.slot = slot
         self.drag = drag
     }
 
@@ -142,7 +145,8 @@ final class BlockSelection: NSObject, UIGestureRecognizerDelegate {
         textView.addSubview(indicator)
         let scroller = CADisplayLink(target: self, selector: #selector(scrollNearEdges))
         scroller.add(to: .main, forMode: .common)
-        UISelectionFeedbackGenerator().selectionChanged()
+        slotFeedback.selectionChanged()
+        slotFeedback.prepare()
         drag = Drag(
             lifted: lifted, indicator: indicator, grab: point.y - first.minY, slots: slots(ranges, moving: selected),
             slot: nil, screenY: point.y - textView.contentOffset.y, scroller: scroller

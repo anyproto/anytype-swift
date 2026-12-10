@@ -73,7 +73,10 @@ enum AttributeUtils {
 
     // update font face, family and size
     if let family = combinedAttributes[.fontFamily] as? String {
-      fontDescriptor = fontDescriptor.withFamily(family)
+      // ANYTYPE: the system font's name beats a family swap, so "monospace" asks for the system mono font.
+      fontDescriptor = family == "monospace"
+        ? UIFont.monospacedSystemFont(ofSize: fontDescriptor.pointSize, weight: .regular).fontDescriptor
+        : fontDescriptor.withFamily(family)
     }
 
     if let size = coerceCGFloat(combinedAttributes[.fontSize]) {

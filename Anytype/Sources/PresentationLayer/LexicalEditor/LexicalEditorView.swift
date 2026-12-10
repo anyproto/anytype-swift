@@ -187,6 +187,9 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
     private static func makeTheme() -> Theme {
         let theme = Theme()
         theme.indentSize = Double(BlockAppearance.indentSize)
+        theme.setValue(.text, forSubtype: TextNodeThemeSubtype.code, value: [
+            .fontFamily: "monospace", .backgroundColor: UIColor.tertiarySystemFill,
+        ])
         return theme
     }
 
@@ -1200,6 +1203,7 @@ private extension InlineFormat {
         case .italic: .italic
         case .underline: .underline
         case .strikethrough: .strikethrough
+        case .code: .code
         }
     }
 }

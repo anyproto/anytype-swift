@@ -10,8 +10,8 @@ enum BlockAppearance {
     /// On every block, so it can be found in the text view.
     static let blockKey = NSAttributedString.Key("anytypeBlockId")
     static let indentSize = 24
-    /// Notes' softer text: black at two thirds, white at two thirds in dark mode.
-    static let ink = UIColor.label.withAlphaComponent(0.68)
+    /// Notes' softer text: black at four fifths, matched against a Notes screenshot; white likewise in dark mode.
+    static let ink = UIColor.label.withAlphaComponent(0.8)
     /// Notes' airier lines: about 26 pt from line to line in body text.
     private static let lineSpacing: CGFloat = 6
 
