@@ -364,6 +364,16 @@ public struct ClientCommands {
         }
     }
 
+    public static func accountGlobalP2PSet(
+        _ request: Anytype_Rpc.Account.GlobalP2PSet.Request = .init()
+    ) -> Invocation<Anytype_Rpc.Account.GlobalP2PSet.Request, Anytype_Rpc.Account.GlobalP2PSet.Response> {
+        return Invocation(messageName: "AccountGlobalP2PSet", request: request) { request in
+            let requestData = try request.serializedData()
+            let responseData = Lib.ServiceAccountGlobalP2PSet(requestData) ?? Data()
+            return try Anytype_Rpc.Account.GlobalP2PSet.Response(serializedBytes: responseData)
+        }
+    }
+
     public static func accountChangeJsonApiAddr(
         _ request: Anytype_Rpc.Account.ChangeJsonApiAddr.Request = .init()
     ) -> Invocation<Anytype_Rpc.Account.ChangeJsonApiAddr.Request, Anytype_Rpc.Account.ChangeJsonApiAddr.Response> {
