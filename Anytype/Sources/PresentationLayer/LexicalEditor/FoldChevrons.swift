@@ -65,7 +65,7 @@ final class FoldChevrons {
     private func place(_ chevron: Chevron, atY y: CGFloat) {
         let button = buttons[chevron.blockId] ?? makeButton(chevron.blockId)
         let symbol = UIImage.SymbolConfiguration(pointSize: 12, weight: .semibold)
-        button.setImage(UIImage(systemName: chevron.folded ? "chevron.right" : "chevron.down", withConfiguration: symbol), for: .normal)
+        button.setImage(UIImage(systemName: chevron.folded ? "chevron.left" : "chevron.down", withConfiguration: symbol), for: .normal)
         button.accessibilityLabel = chevron.folded ? "Unfold" : "Fold"
         button.tintColor = chevron.folded ? .Control.accent100 : .tertiaryLabel
         // The glyph sits in the 20 pt margin; the touch target reaches a little over the text's end.
