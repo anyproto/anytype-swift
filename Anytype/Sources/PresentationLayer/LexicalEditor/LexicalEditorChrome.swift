@@ -7,7 +7,7 @@ enum InlineFormat: CaseIterable {
 }
 
 enum EditorCommand {
-    case undo, redo, endEditing
+    case undo, redo, endEditing, newPage
     case showFormatPanel(Bool)
     case setStyle(BlockText.Style)
     case indent(Int)

@@ -56,7 +56,7 @@ struct LexicalTopBar: View {
 }
 
 /// The bottom bar, copied from Notes. While typing it's a full-width ribbon above the keyboard; otherwise a
-/// small "/" and "@" capsule in the corner. The slash and mention cards and the find bar take its place while
+/// "/" and "@" capsule in the corner, with a new-page circle opposite, sized like Notes. The slash and mention cards and the find bar take its place while
 /// open, and it hides while the Format card is open.
 struct LexicalBottomBar: View {
     let chrome: LexicalEditorChrome
@@ -74,13 +74,17 @@ struct LexicalBottomBar: View {
             } else if chrome.isEditing {
                 ribbon
             } else {
-                HStack(spacing: 0) {
-                    SlashIcon { chrome.run(.startSlash) }
-                    BarIcon(symbol: "at", label: "Mention") { chrome.run(.startMention) }
+                HStack {
+                    HStack(spacing: 0) {
+                        SlashIcon(large: true) { chrome.run(.startSlash) }
+                        BarIcon(symbol: "at", label: "Mention", large: true) { chrome.run(.startMention) }
+                    }
+                    .padding(.horizontal, 8)
+                    .glassEffectInteractiveIOS26(in: Capsule())
+                    Spacer()
+                    BarIcon(symbol: "square.and.pencil", label: "New page", large: true) { chrome.run(.newPage) }
+                        .glassEffectInteractiveIOS26(in: Circle())
                 }
-                .padding(.horizontal, 6)
-                .glassEffectInteractiveIOS26(in: Capsule())
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .padding(.horizontal, 12)
@@ -463,14 +467,16 @@ private struct BarIcon: View {
     let symbol: String
     let label: String
     var isOn = false
+    /// The corner buttons while not typing, as big as Notes' ones.
+    var large = false
     let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 19))
-                .frame(width: 44, height: 44)
+                .font(.system(size: large ? 23 : 19))
+                .frame(width: large ? 56 : 44, height: large ? 52 : 44)
                 .foregroundStyle(isOn ? Color.Control.accent100 : isEnabled ? Color.primary : Color(.tertiaryLabel))
         }
         .accessibilityLabel(label)
@@ -479,13 +485,14 @@ private struct BarIcon: View {
 
 /// The slash button: turn the block into another kind. Drawn with Anytype's own boxed slash.
 private struct SlashIcon: View {
+    var large = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(asset: .X32.slashMenu)
                 .renderingMode(.template)
-                .frame(width: 44, height: 44)
+                .frame(width: large ? 56 : 44, height: large ? 52 : 44)
                 .foregroundStyle(Color.primary)
         }
         .accessibilityLabel("Turn into")

@@ -10,17 +10,19 @@ enum BlockAppearance {
     /// On every text block, so its first line can be found in the text view.
     static let blockKey = NSAttributedString.Key("anytypeBlockId")
     static let indentSize = 24
+    /// Notes' softer text: black at two thirds, white at two thirds in dark mode.
+    static let ink = UIColor.label.withAlphaComponent(0.68)
 
     static var titleAttributes: [NSAttributedString.Key: Any] { [
         .font: UIFont.systemFont(ofSize: 28, weight: .bold),
-        .foregroundColor: UIColor.label,
+        .foregroundColor: ink,
     ] }
 
     static func attributes(kind: FlatBlock.Kind, checked: Bool, blockId: String) -> [NSAttributedString.Key: Any] {
         guard case let .text(raw) = kind, let style = BlockText.Style(raw: raw) else {
             return [.font: body]
         }
-        var attributes: [NSAttributedString.Key: Any] = [.font: font(for: style), .foregroundColor: UIColor.label, blockKey: blockId]
+        var attributes: [NSAttributedString.Key: Any] = [.font: font(for: style), .foregroundColor: ink, blockKey: blockId]
         if let marker = Marker(style: style, checked: checked) {
             attributes[markerKey] = marker.value(blockId)
             attributes[.paddingHead] = marker.padding
@@ -60,7 +62,7 @@ enum BlockAppearance {
                 return
             }
             guard let symbol = marker.symbol(numbers: numbers, blockId: Marker.blockId(in: value)) else { return }
-            let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor.label]
+            let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: ink]
             let size = (symbol as NSString).size(withAttributes: attributes)
             let x = textStart - marker.padding + (marker.padding - size.width) / 2 - 2
             (symbol as NSString).draw(at: CGPoint(x: x, y: baseline - font.ascender), withAttributes: attributes)

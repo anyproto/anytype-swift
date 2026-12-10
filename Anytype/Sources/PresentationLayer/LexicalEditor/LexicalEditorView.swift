@@ -122,6 +122,7 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
     private var trigger: Trigger?
     /// The next typed "/" or "@" came from a button, so it opens its card even straight after a word.
     private var triggeredByButton = false
+    private var typeTitleWhenEditable = false
     private var mentionSearch: Task<Void, Never>?
     /// Whether the keyboard was already up when the current tap began: a tap on a link then only places the caret.
     private var wasEditingBeforeTap = false
@@ -230,6 +231,7 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
         case let .move(direction): BlockCommands.move(direction, in: editor)
         case let .toggle(format): BlockCommands.toggleFormat(format.lexical, in: editor)
         case let .attach(source): attach(source)
+        case .newPage: openNewPage()
         case .startSlash: startTrigger("/")
         case .closeSlash: dismissCard()
         case let .slash(command): runSlash(command)
@@ -446,6 +448,14 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
         Task { [weak self, objectSearch] in
             guard let details = try? await objectSearch.createObject(name: "") else { return }
             self?.insertCard(.link(.empty(targetBlockID: details.id)), at: selected)
+            self?.routes.showScreen(details.screenData())
+        }
+    }
+
+    /// Notes' compose button: opens a new, empty page in this space.
+    private func openNewPage() {
+        Task { [weak self, objectSearch] in
+            guard let details = try? await objectSearch.createObject(name: "") else { return }
             self?.routes.showScreen(details.screenData())
         }
     }
@@ -848,11 +858,17 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
         )
         show(page)
         shadow = page
+        typeTitleWhenEditable = isBlank(page)
         updateEditable()
         #if DEBUG
         checkRoundTrip(page)
         scrollBenchmark.startIfEnabled(lexicalView.textView)
         #endif
+    }
+
+    /// A new page opens ready to type its title, as a new note does in Notes.
+    private func isBlank(_ page: FlatDocument) -> Bool {
+        (page.title?.text.isEmpty ?? true) && page.blocks.allSatisfy { !$0.kind.isOpaque && $0.text.isEmpty }
     }
 
     private func observeSyncStatus(of document: any BaseDocumentProtocol) {
@@ -931,7 +947,13 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
     }
 
     private func updateEditable() {
-        lexicalView.textView.isEditable = executor != nil && document?.permissions.canEditBlocks == true
+        let textView = lexicalView.textView
+        textView.isEditable = executor != nil && document?.permissions.canEditBlocks == true
+        // A page's permissions can arrive after it's shown.
+        guard textView.isEditable, typeTitleWhenEditable else { return }
+        typeTitleWhenEditable = false
+        textView.becomeFirstResponder()
+        try? editor.update { _ = try (getRoot()?.getFirstChild() as? ElementNode)?.selectStart() }
     }
 
     // MARK: Editor → middleware
