@@ -69,6 +69,9 @@ extension Anytype_Rpc.Account {
         /// if false - will run membership v1 polling loop, v2 methods will return error
         public var enableMembershipV2: Bool = false
 
+        /// optional initial value of the per-device global P2P preference; applied without a restart
+        public var globalP2P: Anytype_Rpc.Account.GlobalP2PPreference = .globalP2PuseSaved
+
         public var unknownFields = SwiftProtobuf.UnknownStorage()
 
         ///TODO: Remove if not needed, GO-1926
@@ -250,7 +253,7 @@ extension Anytype_Rpc.Account.Create: SwiftProtobuf.Message, SwiftProtobuf._Mess
 
 extension Anytype_Rpc.Account.Create.Request: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = Anytype_Rpc.Account.Create.protoMessageName + ".Request"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{1}avatarLocalPath\0\u{1}storePath\0\u{1}icon\0\u{1}disableLocalNetworkSync\0\u{1}networkMode\0\u{1}networkCustomConfigFilePath\0\u{1}preferYamuxTransport\0\u{1}jsonApiListenAddr\0\u{1}joinStreamUrl\0\u{1}enableMembershipV2\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{1}avatarLocalPath\0\u{1}storePath\0\u{1}icon\0\u{1}disableLocalNetworkSync\0\u{1}networkMode\0\u{1}networkCustomConfigFilePath\0\u{1}preferYamuxTransport\0\u{1}jsonApiListenAddr\0\u{1}joinStreamUrl\0\u{1}enableMembershipV2\0\u{1}globalP2P\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -276,6 +279,7 @@ extension Anytype_Rpc.Account.Create.Request: SwiftProtobuf.Message, SwiftProtob
       case 9: try { try decoder.decodeSingularStringField(value: &self.jsonApiListenAddr) }()
       case 10: try { try decoder.decodeSingularStringField(value: &self.joinStreamURL) }()
       case 11: try { try decoder.decodeSingularBoolField(value: &self.enableMembershipV2) }()
+      case 12: try { try decoder.decodeSingularEnumField(value: &self.globalP2P) }()
       default: break
       }
     }
@@ -319,6 +323,9 @@ extension Anytype_Rpc.Account.Create.Request: SwiftProtobuf.Message, SwiftProtob
     if self.enableMembershipV2 != false {
       try visitor.visitSingularBoolField(value: self.enableMembershipV2, fieldNumber: 11)
     }
+    if self.globalP2P != .globalP2PuseSaved {
+      try visitor.visitSingularEnumField(value: self.globalP2P, fieldNumber: 12)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -334,6 +341,7 @@ extension Anytype_Rpc.Account.Create.Request: SwiftProtobuf.Message, SwiftProtob
     if lhs.jsonApiListenAddr != rhs.jsonApiListenAddr {return false}
     if lhs.joinStreamURL != rhs.joinStreamURL {return false}
     if lhs.enableMembershipV2 != rhs.enableMembershipV2 {return false}
+    if lhs.globalP2P != rhs.globalP2P {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
