@@ -12,17 +12,22 @@ enum BlockAppearance {
     static let indentSize = 24
     /// Notes' softer text: black at two thirds, white at two thirds in dark mode.
     static let ink = UIColor.label.withAlphaComponent(0.68)
+    /// Notes' airier lines: about 26 pt from line to line in body text.
+    private static let lineSpacing: CGFloat = 6
 
     static var titleAttributes: [NSAttributedString.Key: Any] { [
         .font: UIFont.systemFont(ofSize: 28, weight: .bold),
         .foregroundColor: ink,
+        .lineSpacing: lineSpacing,
     ] }
 
     static func attributes(kind: FlatBlock.Kind, checked: Bool, blockId: String) -> [NSAttributedString.Key: Any] {
         guard case let .text(raw) = kind, let style = BlockText.Style(raw: raw) else {
             return [.font: body]
         }
-        var attributes: [NSAttributedString.Key: Any] = [.font: font(for: style), .foregroundColor: ink, blockKey: blockId]
+        var attributes: [NSAttributedString.Key: Any] = [
+            .font: font(for: style), .foregroundColor: ink, .lineSpacing: lineSpacing, blockKey: blockId,
+        ]
         if let marker = Marker(style: style, checked: checked) {
             attributes[markerKey] = marker.value(blockId)
             attributes[.paddingHead] = marker.padding
