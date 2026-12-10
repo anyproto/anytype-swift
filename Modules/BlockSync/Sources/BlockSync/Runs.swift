@@ -76,6 +76,18 @@ public enum Runs {
         return join(make(text: text, marks: marks)).marks
     }
 
+    /// The marks with every mark of `types` cut out of `range`, and `key` applied over it instead, if given.
+    public static func setting(_ key: MarkKey?, replacing types: Set<Int>, in range: Range<Int>, of marks: [Mark], text: String) -> [Mark] {
+        let kept = marks.flatMap { mark -> [Mark] in
+            guard types.contains(mark.key.type), mark.range.overlaps(range) else { return [mark] }
+            let before = mark.range.lowerBound..<max(mark.range.lowerBound, range.lowerBound)
+            let after = min(mark.range.upperBound, range.upperBound)..<mark.range.upperBound
+            return [before, after].filter { !$0.isEmpty }.map { Mark(key: mark.key, range: $0) }
+        }
+        let added = key.map { [Mark(key: $0, range: range)] } ?? []
+        return normalized(kept + added, in: text)
+    }
+
     // Clamps to the text and moves any boundary that would split a surrogate pair to the end of the pair.
     private static func clamped(_ mark: Mark, in units: [UInt16]) -> Mark? {
         func snap(_ offset: Int) -> Int {

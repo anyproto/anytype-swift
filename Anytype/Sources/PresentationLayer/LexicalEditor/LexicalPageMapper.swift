@@ -74,6 +74,44 @@ enum LexicalPageMapper {
         _ = try block.selectEnd()
     }
 
+    /// A point's UTF-16 offset in its block's text.
+    static func offset(of point: Point, in block: ElementNode) throws -> Int {
+        if point.type == .element, try point.getNode().key == block.key {
+            return block.getChildren().prefix(point.offset).reduce(0) { $0 + size(of: $1) }
+        }
+        return try point.getNode().getPreviousSiblings().reduce(point.offset) { $0 + size(of: $1) }
+    }
+
+    static func select(_ first: ElementNode, _ from: Int, _ last: ElementNode, _ to: Int) throws {
+        guard let selection = try getSelection() as? RangeSelection else { return }
+        selection.anchor = point(first, at: from)
+        selection.focus = point(last, at: to)
+        selection.dirty = true
+    }
+
+    private static func point(_ block: ElementNode, at offset: Int) -> Point {
+        var remaining = offset
+        for child in block.getChildren() {
+            if let text = child as? TextNode, remaining <= size(of: child) {
+                return Point(key: text.key, offset: remaining, type: .text)
+            }
+            remaining -= size(of: child)
+        }
+        return Point(key: block.key, offset: block.getChildrenSize(), type: .element)
+    }
+
+    // MARK: Content
+
+    static func content(of element: ElementNode) -> (text: String, marks: [Mark]) {
+        Runs.join(runs(in: element))
+    }
+
+    static func setContent(of block: BlockNode, text: String, marks: [Mark]) throws {
+        let old = block.getChildren()
+        for node in try textNodes(text: text, marks: marks) { try block.append([node]) }
+        try old.forEach { try $0.remove() }
+    }
+
     // MARK: Nodes
 
     private static func blockNode(_ block: FlatBlock) throws -> BlockNode {
@@ -105,6 +143,8 @@ enum LexicalPageMapper {
                 let node = TextNode(text: String(line))
                 _ = try node.setFormat(format: MarkFormat.format(for: run.marks))
                 try node.setStyle(MarkKey.encode(MarkFormat.hidden(run.marks)))
+                // A mention is one unit: it can't be edited inside, only deleted whole.
+                if run.marks.contains(where: { $0.type == LexicalMarks.mention }) { _ = try node.setMode(mode: .token) }
                 nodes.append(node)
             }
         }
@@ -113,7 +153,7 @@ enum LexicalPageMapper {
 
     private static func runs(in element: ElementNode) -> [Run] {
         element.getChildren().compactMap { child in
-            if let text = child as? TextNode, !text.isToken() {
+            if let text = child as? TextNode {
                 return Run(text: text.getTextPart(), marks: MarkFormat.keys(format: text.getFormat(), style: text.getStyle()))
             }
             return child is LineBreakNode ? Run(text: "\n") : nil

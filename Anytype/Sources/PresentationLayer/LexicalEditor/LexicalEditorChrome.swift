@@ -17,6 +17,16 @@ enum EditorCommand {
     case startSlash
     case closeSlash
     case slash(SlashCommand)
+    /// The same for "@", which opens the mention card.
+    case startMention
+    case closeMention
+    case mention(ObjectDetails)
+    /// Creates an object named as typed after the "@", and mentions it.
+    case createMention
+    /// A colour for the selected text or what's typed next; nil takes it off.
+    case setColor(MiddlewareColor?, background: Bool)
+    /// Opens Anytype's "Link to" picker for the selection.
+    case editLink
     case showFind(Bool)
     /// The find query changed.
     case find
@@ -39,6 +49,11 @@ final class LexicalEditorChrome {
     var formats: Set<InlineFormat> = []
     /// What's typed after the slash; nil while the slash card is closed.
     var slashQuery: String?
+    /// What's typed after the "@"; nil while the mention card is closed.
+    var mentionQuery: String?
+    var mentionResults: [ObjectDetails] = []
+    var textColor: MiddlewareColor?
+    var backgroundColor: MiddlewareColor?
     var syncStatus: SyncStatusData?
     var find = FindState()
     @ObservationIgnored var run: (EditorCommand) -> Void = { _ in }

@@ -94,7 +94,9 @@ public final class RangeSelection: BaseSelection {
       key: focus.key,
       offset: focus.offset,
       type: focus.type)
-    return RangeSelection(anchor: selectionAnchor, focus: selectionFocus, format: format)
+    let copy = RangeSelection(anchor: selectionAnchor, focus: selectionFocus, format: format)
+    copy.style = style // ANYTYPE: a colour picked for the next typed text survives the next update
+    return copy
   }
 
   public func setTextNodeRange(
@@ -279,6 +281,8 @@ public final class RangeSelection: BaseSelection {
     var lastNode = selectedNodes.last
 
     if isCollapsed() && startOffset == firstNodeTextLength && (firstNode.isSegmented() || firstNode.isToken() || !firstNode.canInsertTextAfter() || (!firstNodeParent.canInsertTextAfter() && firstNode.getNextSibling() == nil)) {
+      // ANYTYPE: the new text must not inherit a sealed style.
+      if !firstNode.canInsertTextAfter() { self.style = "" }
       var nextSibling = firstNode.getNextSibling() as? TextNode
       if nextSibling == nil || !(nextSibling?.canInsertTextBefore() ?? true) || isTokenOrSegmented(nextSibling) {
         nextSibling = TextNode()

@@ -13,6 +13,7 @@ struct LexicalEditorView: View {
     @State private var chrome = LexicalEditorChrome()
     @State private var settingsOutput: LexicalSettingsOutput
     @State private var globalSearch: GlobalSearchModuleData?
+    @State private var linkPicker: LinkToObjectSearchModuleData?
     @Environment(\.dismiss) private var dismiss
 
     init(data: EditorPageObject, output: (any EditorPageModuleOutput)?) {
@@ -22,17 +23,23 @@ struct LexicalEditorView: View {
     }
 
     var body: some View {
-        GeometryReader { geometry in
-            LexicalEditorRepresentable(data: data, chrome: chrome, routes: routes, safeArea: geometry.safeAreaInsets)
-                // The text view scrolls under the bars and the keyboard, so it insets its own content.
-                .ignoresSafeArea()
-        }
-            .overlay(alignment: .top) {
-                LexicalTopBar(chrome: chrome, objectId: data.objectId, spaceId: data.spaceId, settingsOutput: settingsOutput) { dismiss() }
+        ZStack {
+            GeometryReader { geometry in
+                LexicalEditorRepresentable(data: data, chrome: chrome, routes: routes, safeArea: geometry.safeAreaInsets)
+                    // The text view scrolls under the bars and the keyboard, so it insets its own content.
+                    .ignoresSafeArea()
             }
-            .overlay(alignment: .bottom) { LexicalBottomBar(chrome: chrome) }
+            // Without this the safe area includes the keyboard, which the text view already makes room for.
+            .ignoresSafeArea(.keyboard)
+            VStack(spacing: 0) {
+                LexicalTopBar(chrome: chrome, objectId: data.objectId, spaceId: data.spaceId, settingsOutput: settingsOutput) { dismiss() }
+                Spacer(minLength: 0)
+                LexicalBottomBar(chrome: chrome)
+            }
+        }
             .homeBottomPanelHidden(true, animated: false)
             .sheet(item: $globalSearch) { GlobalSearchView(data: $0) }
+            .sheet(item: $linkPicker) { LinkToObjectSearchView(data: $0) { output?.showEditorScreen(data: $0) } }
     }
 
     private var routes: LexicalEditorRoutes {
@@ -40,7 +47,9 @@ struct LexicalEditorView: View {
             showSyncStatus: { [output, data] in output?.showSyncStatusInfo(spaceId: data.spaceId) },
             searchEverywhere: { [output, data] in
                 globalSearch = GlobalSearchModuleData(spaceId: data.spaceId) { output?.showEditorScreen(data: $0) }
-            }
+            },
+            pickLink: { linkPicker = $0 },
+            showScreen: { [output] in output?.showEditorScreen(data: $0) }
         )
     }
 }
@@ -49,6 +58,8 @@ struct LexicalEditorView: View {
 struct LexicalEditorRoutes {
     let showSyncStatus: () -> Void
     let searchEverywhere: () -> Void
+    let pickLink: (LinkToObjectSearchModuleData) -> Void
+    let showScreen: (ScreenData) -> Void
 }
 
 private struct LexicalEditorRepresentable: UIViewControllerRepresentable {
@@ -99,8 +110,13 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
     private var flushTask: Task<Void, Never>?
     private var syncTask: Task<Void, Never>?
     private var syncStatusTask: Task<Void, Never>?
-    /// Where the slash that opened the slash card sits in the text view.
-    private var slashLocation: Int?
+    /// Where the "/" or "@" that opened a card sits in the text view.
+    private var trigger: Trigger?
+    /// The next typed "/" or "@" came from a button, so it opens its card even straight after a word.
+    private var triggeredByButton = false
+    private var mentionSearch: Task<Void, Never>?
+    /// Whether the keyboard was already up when the current tap began: a tap on a link then only places the caret.
+    private var wasEditingBeforeTap = false
     private var findMatches: [NSRange] = []
     private let findHighlights = CALayer()
     #if DEBUG
@@ -170,6 +186,7 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
             try editor.registerNode(nodeType: BlockNode.nodeType, class: BlockNode.self)
             try editor.registerNode(nodeType: TitleNode.nodeType, class: TitleNode.self)
             try BlockAppearance.registerDrawing(on: editor, numbers: numbers)
+            LexicalMarks.register()
         } catch {
             anytypeAssertionFailure("Lexical editor setup failed", info: ["error": "\(error)"])
         }
@@ -198,9 +215,15 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
         case let .indent(delta): BlockCommands.indent(delta, in: editor)
         case let .move(direction): BlockCommands.move(direction, in: editor)
         case let .toggle(format): BlockCommands.toggleFormat(format.lexical, in: editor)
-        case .startSlash: startSlash()
-        case .closeSlash: closeSlash()
+        case .startSlash: startTrigger("/")
+        case .closeSlash: dismissCard()
         case let .slash(command): runSlash(command)
+        case .startMention: startTrigger("@")
+        case .closeMention: dismissCard()
+        case let .mention(details): mention(details)
+        case .createMention: createMention()
+        case let .setColor(color, background): setColor(color, background: background)
+        case .editLink: editLink()
         case let .showFind(show): showFind(show)
         case .find: find()
         case let .stepFind(step): stepFind(step)
@@ -213,18 +236,25 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
         }
     }
 
-    // MARK: Slash
+    // MARK: Slash and mention
 
-    /// Types a slash, which the update listener sees and opens the card for. With no caret, the slash goes on a
-    /// new empty block at the end of the page, or the last block if that's already empty.
-    private func startSlash() {
+    struct Trigger {
+        let character: Character
+        let location: Int
+        let openedByButton: Bool
+    }
+
+    /// Types "/" or "@", which the update listener sees and opens the card for. With no caret, it goes on a new
+    /// empty block at the end of the page, or the last block if that's already empty.
+    private func startTrigger(_ character: Character) {
         let textView = lexicalView.textView
         guard textView.isEditable else { return }
         let placeAtEnd = !textView.isFirstResponder
         if placeAtEnd { textView.becomeFirstResponder() }
+        triggeredByButton = true
         try? editor.update {
             if placeAtEnd { try selectEmptyLastBlock() }
-            try (getSelection() as? RangeSelection)?.insertText("/")
+            try (getSelection() as? RangeSelection)?.insertText(String(character))
         }
     }
 
@@ -239,41 +269,83 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
         _ = try block.selectEnd()
     }
 
-    /// Opens the card when a slash is typed at the start of a block or after a space, keeps the query in step
+    /// Opens a card when "/" or "@" is typed at the start of a block or after a space, keeps its query in step
     /// with typing after it, and closes it once the caret leaves.
-    private func updateSlash(textChanged: Bool) {
+    private func updateCards(textChanged: Bool) {
         let textView = lexicalView.textView
         let text = textView.textStorage.string as NSString
         let caret = textView.selectedRange
-        guard textView.isFirstResponder, caret.length == 0, chrome.style != nil else { return closeSlash() }
+        guard textView.isFirstResponder, caret.length == 0, chrome.style != nil else { return closeCard() }
 
-        if let start = slashLocation {
-            guard caret.location > start, start < text.length, text.character(at: start) == slashCharacter else { return closeSlash() }
-            let query = text.substring(with: NSRange(location: start + 1, length: caret.location - start - 1))
-            // Two spaces, a new line, or a space with nothing matching means the slash was just text.
-            guard !query.contains("\n"), !query.contains("  "), !(query.hasSuffix(" ") && SlashCommand.matching(query.trimmingCharacters(in: .whitespaces)).isEmpty) else {
-                return closeSlash()
+        if let trigger {
+            let start = trigger.location
+            guard caret.location > start, start < text.length, text.substring(with: NSRange(location: start, length: 1)) == String(trigger.character) else {
+                return closeCard()
             }
-            chrome.slashQuery = query
-        } else if textChanged, caret.location > 0, text.character(at: caret.location - 1) == slashCharacter,
-                  caret.location == 1 || CharacterSet.whitespacesAndNewlines.contains(UnicodeScalar(text.character(at: caret.location - 2)) ?? " ") {
-            slashLocation = caret.location - 1
-            chrome.slashQuery = ""
+            let query = text.substring(with: NSRange(location: start + 1, length: caret.location - start - 1))
+            // Two spaces, a new line, or a space with nothing matching means it was just text.
+            guard !query.contains("\n"), !query.contains("  "), !(query.hasSuffix(" ") && !hasMatches(query, for: trigger)) else {
+                return closeCard()
+            }
+            show(query, for: trigger)
+        } else if textChanged, caret.location > 0 {
+            let typed = text.substring(with: NSRange(location: caret.location - 1, length: 1))
+            let before = caret.location == 1 ? " " : text.substring(with: NSRange(location: caret.location - 2, length: 1))
+            guard typed == "/" || typed == "@", triggeredByButton || before.first?.isWhitespace == true else { return }
+            let trigger = Trigger(character: Character(typed), location: caret.location - 1, openedByButton: triggeredByButton)
+            triggeredByButton = false
+            self.trigger = trigger
+            show("", for: trigger)
         }
     }
 
-    private var slashCharacter: unichar { ("/" as NSString).character(at: 0) }
+    private func show(_ query: String, for trigger: Trigger) {
+        if trigger.character == "/" {
+            chrome.slashQuery = query
+        } else if chrome.mentionQuery != query {
+            chrome.mentionQuery = query
+            searchMentions(query)
+        }
+    }
 
-    private func closeSlash() {
-        slashLocation = nil
+    private func hasMatches(_ query: String, for trigger: Trigger) -> Bool {
+        let query = query.trimmingCharacters(in: .whitespaces)
+        return trigger.character == "/" ? !SlashCommand.matching(query).isEmpty : !chrome.mentionResults.isEmpty
+    }
+
+    private func closeCard() {
+        trigger = nil
+        mentionSearch?.cancel()
         if chrome.slashQuery != nil { chrome.slashQuery = nil }
+        if chrome.mentionQuery != nil {
+            chrome.mentionQuery = nil
+            chrome.mentionResults = []
+        }
+    }
+
+    /// The card's close button: a "/" or "@" the button typed goes too.
+    private func dismissCard() {
+        let typedByButton = trigger?.openedByButton == true ? typedRange() : nil
+        closeCard()
+        guard let typedByButton else { return }
+        try? editor.update {
+            guard let selection = try getSelection() as? RangeSelection else { return }
+            try selection.applySelectionRange(typedByButton, affinity: .forward)
+            try selection.insertText("")
+        }
+    }
+
+    /// The trigger and the query typed after it.
+    private func typedRange() -> NSRange? {
+        guard let start = trigger?.location else { return nil }
+        let end = lexicalView.textView.selectedRange.location
+        return end > start ? NSRange(location: start, length: end - start) : nil
     }
 
     /// Removes the slash and the query, then applies the command, as one undo step.
     private func runSlash(_ command: SlashCommand) {
-        guard let start = slashLocation else { return }
-        let typed = NSRange(location: start, length: lexicalView.textView.selectedRange.location - start)
-        closeSlash()
+        guard let typed = typedRange() else { return }
+        closeCard()
         try? editor.update {
             guard let selection = try getSelection() as? RangeSelection else { return }
             try selection.applySelectionRange(typed, affinity: .forward)
@@ -293,12 +365,119 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
         }
     }
 
+    // MARK: Mentions, links and colours
+
+    private var objectSearch: BlockObjectsSearchInteractor {
+        BlockObjectsSearchInteractor(spaceId: data.spaceId, excludedObjectIds: [data.objectId], excludedLayouts: [])
+    }
+
+    private func searchMentions(_ query: String) {
+        mentionSearch?.cancel()
+        mentionSearch = Task { [weak self, objectSearch] in
+            let results = try? await objectSearch.search(text: query)
+            guard !Task.isCancelled, let self, self.chrome.mentionQuery == query else { return }
+            self.chrome.mentionResults = Array((results ?? []).prefix(20))
+        }
+    }
+
+    /// Replaces "@query" with the object's name as a mention.
+    private func mention(_ details: ObjectDetails) {
+        guard let typed = typedRange() else { return }
+        closeCard()
+        try? editor.update {
+            try (getSelection() as? RangeSelection)?.applySelectionRange(typed, affinity: .forward)
+            try LexicalMarks.insert(details.objectName, mark: MarkKey(type: LexicalMarks.mention, param: details.id), followedBy: " ")
+        }
+    }
+
+    private func createMention() {
+        guard let name = chrome.mentionQuery?.trimmingCharacters(in: .whitespaces), !name.isEmpty else { return }
+        Task { [weak self, objectSearch] in
+            guard let details = try? await objectSearch.createObject(name: name) else { return }
+            self?.mention(details)
+        }
+    }
+
+    private func setColor(_ color: MiddlewareColor?, background: Bool) {
+        let type = background ? LexicalMarks.backgroundColor : LexicalMarks.textColor
+        let key = color.map { MarkKey(type: type, param: $0.rawValue) }
+        try? editor.update { try LexicalMarks.set(key, replacing: [type]) }
+        refreshChrome(editor.getEditorState())
+    }
+
+    private func editLink() {
+        let textView = lexicalView.textView
+        let existing = link(at: textView.selectedRange.location)
+        // A caret inside a link edits the whole link.
+        let selected = textView.selectedRange.length == 0 ? existing?.range ?? textView.selectedRange : textView.selectedRange
+        showFormatPanel(false)
+        textView.resignFirstResponder()
+        let apply: (MarkKey?, String) -> Void = { [weak self] key, title in
+            self?.applyLink(key, title: title, over: selected)
+        }
+        routes.pickLink(LinkToObjectSearchModuleData(
+            spaceId: data.spaceId,
+            currentLinkUrl: existing.flatMap { $0.key.type == LexicalMarks.link ? URL(string: $0.key.param) : nil },
+            currentLinkString: existing.flatMap { $0.key.type == LexicalMarks.link ? nil : $0.key.param },
+            route: .link,
+            setLinkToObject: { [weak self] id in
+                let title = self?.document?.detailsStorage.get(id: id)?.objectName
+                apply(MarkKey(type: LexicalMarks.object, param: id), title ?? Loc.untitled)
+            },
+            setLinkToUrl: { apply(MarkKey(type: LexicalMarks.link, param: $0.absoluteString), $0.absoluteString) },
+            removeLink: { apply(nil, "") },
+            willShowNextScreen: nil
+        ))
+    }
+
+    /// The link or mention covering a character.
+    private func link(at index: Int) -> (key: MarkKey, range: NSRange)? {
+        let storage = lexicalView.textView.textStorage
+        guard index < storage.length else { return nil }
+        var range = NSRange()
+        let value = storage.attribute(LexicalMarks.targetKey, at: index, longestEffectiveRange: &range, in: NSRange(location: 0, length: storage.length))
+        guard let key = (value as? String).flatMap({ MarkKey.decode($0).first }) else { return nil }
+        return (key, range)
+    }
+
+    /// Links the selected text, or with no selection types `title` as the link.
+    private func applyLink(_ key: MarkKey?, title: String, over selected: NSRange) {
+        try? editor.update {
+            try (getSelection() as? RangeSelection)?.applySelectionRange(selected, affinity: .forward)
+            if let key, selected.length == 0 {
+                try LexicalMarks.insert(title, mark: key)
+            } else {
+                try LexicalMarks.set(key, replacing: LexicalMarks.links)
+            }
+        }
+    }
+
+    /// Opens what a tapped link or mention points at.
+    private func openTarget(at point: CGPoint) -> Bool {
+        let textView = lexicalView.textView
+        let layoutManager = textView.layoutManager
+        let inContainer = CGPoint(x: point.x - textView.textContainerInset.left, y: point.y - textView.textContainerInset.top)
+        guard textView.textStorage.length > 0 else { return false }
+        let glyph = layoutManager.glyphIndex(for: inContainer, in: textView.textContainer)
+        guard layoutManager.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: textView.textContainer).contains(inContainer) else { return false }
+        let index = layoutManager.characterIndexForGlyph(at: glyph)
+        guard let target = link(at: index)?.key else { return false }
+        if target.type == LexicalMarks.link {
+            guard let url = URL(string: target.param) else { return false }
+            UIApplication.shared.open(url)
+        } else {
+            guard let details = document?.detailsStorage.get(id: target.param) else { return false }
+            routes.showScreen(details.screenData())
+        }
+        return true
+    }
+
     // MARK: Find
 
     private func showFind(_ show: Bool) {
         guard chrome.find.isShown != show else { return }
         if show {
-            closeSlash()
+            closeCard()
             showFormatPanel(false)
             lexicalView.textView.resignFirstResponder()
             chrome.find = FindState(isShown: true)
@@ -415,7 +594,7 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
 
     private func makeFormatPanel() -> UIView {
         let host = UIHostingController(rootView: LexicalFormatPanel(chrome: chrome))
-        host.view.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: 170)
+        host.view.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: 320)
         host.view.autoresizingMask = [.flexibleWidth]
         host.view.backgroundColor = .clear
         addChild(host)
@@ -426,14 +605,25 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
     private func refreshChrome(_ state: EditorState, textChanged: Bool = false) {
         chrome.canUndo = history.canUndo
         chrome.canRedo = history.canRedo
-        let current = try? state.read { () -> (BlockText.Style?, Set<InlineFormat>) in
-            guard let selection = try getSelection() as? RangeSelection else { return (nil, []) }
-            let block = try selection.anchor.getNode().getTopLevelElement() as? BlockNode
-            return (block?.textStyle, Set(InlineFormat.allCases.filter { selection.hasFormat(type: $0.lexical) }))
+        let current = try? state.read { () -> (BlockText.Style?, Set<InlineFormat>, MiddlewareColor?, MiddlewareColor?) in
+            guard let selection = try getSelection() as? RangeSelection else { return (nil, [], nil, nil) }
+            let node = try selection.anchor.getNode()
+            let block = node.getTopLevelElement() as? BlockNode
+            // The selection's style is what typing would use; a selected range shows its first character's.
+            let style = selection.isCollapsed() ? selection.style : (node as? TextNode)?.getStyle() ?? ""
+            let colors = MarkKey.decode(style)
+            return (
+                block?.textStyle,
+                Set(InlineFormat.allCases.filter { selection.hasFormat(type: $0.lexical) }),
+                colors.first { $0.type == LexicalMarks.textColor }.flatMap { MiddlewareColor(rawValue: $0.param) },
+                colors.first { $0.type == LexicalMarks.backgroundColor }.flatMap { MiddlewareColor(rawValue: $0.param) }
+            )
         }
         chrome.style = current?.0
         chrome.formats = current?.1 ?? []
-        updateSlash(textChanged: textChanged)
+        chrome.textColor = current?.2
+        chrome.backgroundColor = current?.3
+        updateCards(textChanged: textChanged)
         if chrome.find.isShown, textChanged { find() }
     }
 
@@ -441,8 +631,18 @@ final class LexicalEditorController: UIViewController, UIGestureRecognizerDelega
         true
     }
 
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        wasEditingBeforeTap = lexicalView.textView.isFirstResponder
+        return true
+    }
+
     /// A tap in a checkbox's margin toggles it. The tap still places the caret, as in any text.
     @objc private func tapped(_ gesture: UITapGestureRecognizer) {
+        if !wasEditingBeforeTap, openTarget(at: gesture.location(in: lexicalView.textView)) {
+            // The tap also started editing, which following a link shouldn't.
+            DispatchQueue.main.async { self.lexicalView.textView.resignFirstResponder() }
+            return
+        }
         guard executor != nil, let blockId = checkboxBlockId(at: gesture.location(in: lexicalView.textView)) else { return }
         BlockCommands.toggleChecked(blockId: blockId, in: editor)
     }

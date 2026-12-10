@@ -175,12 +175,17 @@ internal func onSelectionChange(editor: Editor) {
         return // we should have a range selection by now, so this is unexpected
       }
 
+      let previousAnchor = (lexicalSelection.anchor.key, lexicalSelection.anchor.offset)
       try lexicalSelection.applyNativeSelection(nativeSelection)
+      // ANYTYPE: UIKit also reports unmoved carets, which must not drop a colour or format picked for the next typed text
+      let unmoved = lexicalSelection.isCollapsed() && previousAnchor == (lexicalSelection.anchor.key, lexicalSelection.anchor.offset)
 
       switch lexicalSelection.anchor.type {
       case .text:
+        if unmoved { break }
         guard let anchorNode = try lexicalSelection.anchor.getNode() as? TextNode else { break }
         lexicalSelection.format = anchorNode.getFormat()
+        lexicalSelection.style = anchorNode.getStyle() // ANYTYPE: typing keeps the colour under the caret
       case .element:
         lexicalSelection.format = TextFormat()
       case .range, .node, .grid:

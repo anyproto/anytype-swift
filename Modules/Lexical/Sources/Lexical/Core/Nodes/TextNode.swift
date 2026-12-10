@@ -269,8 +269,13 @@ open class TextNode: Node {
     try getWritable().format.italic = isItalic
   }
 
+  // ANYTYPE: the host keeps marks it draws itself (colours, links, mentions) in the style string.
+  public static var styleAttributes: ((String) -> [NSAttributedString.Key: Any])?
+  // ANYTYPE: whether typing after text of this style starts unstyled text, as after a link.
+  public static var isStyleSealed: ((String) -> Bool)?
+
   public func canInsertTextAfter() -> Bool {
-    return true
+    return !(Self.isStyleSealed?(getLatest().style) ?? false)
   }
 
   override open func clone() -> Self {
@@ -308,6 +313,11 @@ open class TextNode: Node {
         attributeDictionary[NSAttributedString.Key.fontFamily] = "Courier"
         attributeDictionary[NSAttributedString.Key.backgroundColor] = UIColor.lightGray
       }
+    }
+
+    // ANYTYPE
+    if let hosted = Self.styleAttributes?(getStyle()) {
+      attributeDictionary.merge(hosted) { (_, new) in new }
     }
 
     return attributeDictionary

@@ -56,8 +56,8 @@ struct LexicalTopBar: View {
 }
 
 /// The bottom bar, copied from Notes. While typing it's a full-width ribbon above the keyboard; otherwise a
-/// small slash button in the corner. The slash card and the find bar take its place while open, and it hides
-/// while the Format card is open.
+/// small "/" and "@" capsule in the corner. The slash and mention cards and the find bar take its place while
+/// open, and it hides while the Format card is open.
 struct LexicalBottomBar: View {
     let chrome: LexicalEditorChrome
 
@@ -69,12 +69,18 @@ struct LexicalBottomBar: View {
                 LexicalFindBar(chrome: chrome)
             } else if let query = chrome.slashQuery {
                 LexicalSlashCard(chrome: chrome, query: query)
+            } else if let query = chrome.mentionQuery {
+                LexicalMentionCard(chrome: chrome, query: query)
             } else if chrome.isEditing {
                 ribbon
             } else {
-                SlashIcon { chrome.run(.startSlash) }
-                    .glassEffectInteractiveIOS26(in: Circle())
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 0) {
+                    SlashIcon { chrome.run(.startSlash) }
+                    BarIcon(symbol: "at", label: "Mention") { chrome.run(.startMention) }
+                }
+                .padding(.horizontal, 6)
+                .glassEffectInteractiveIOS26(in: Capsule())
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .padding(.horizontal, 12)
@@ -87,6 +93,7 @@ struct LexicalBottomBar: View {
                 SlashIcon { chrome.run(.startSlash) }
                 BarIcon(symbol: "textformat", label: "Format") { chrome.run(.showFormatPanel(true)) }
                 ListMenu(chrome: chrome)
+                BarIcon(symbol: "at", label: "Mention") { chrome.run(.startMention) }
                 BarIcon(symbol: "decrease.indent", label: "Outdent") { chrome.run(.indent(-1)) }
                 BarIcon(symbol: "increase.indent", label: "Indent") { chrome.run(.indent(1)) }
                 BarIcon(symbol: "arrow.up.to.line", label: "Move up") { chrome.run(.move(-1)) }
@@ -99,66 +106,121 @@ struct LexicalBottomBar: View {
     }
 }
 
-/// The commands for what's typed after a slash, above the keyboard. With nothing typed yet it lists them by
-/// section; once filtering it's one list, best match first.
+/// The commands for what's typed after a slash. With nothing typed yet it lists them by section; once filtering
+/// it's one list, best match first.
 struct LexicalSlashCard: View {
     let chrome: LexicalEditorChrome
     let query: String
 
     var body: some View {
         let commands = SlashCommand.matching(query)
+        PickerCard(title: query.isEmpty ? "Turn into" : "/" + query, close: { chrome.run(.closeSlash) }) {
+            if commands.isEmpty {
+                CardNote(text: "No matching commands")
+            } else if query.isEmpty {
+                ForEach(SlashCommand.Section.allCases, id: \.self) { section in
+                    Text(section.rawValue)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 16)
+                        .padding(.top, 12)
+                        .padding(.bottom, 2)
+                    ForEach(commands.filter { $0.section == section }) { row($0) }
+                }
+            } else {
+                ForEach(commands) { row($0) }
+            }
+        }
+    }
+
+    private func row(_ command: SlashCommand) -> some View {
+        Button { chrome.run(.slash(command)) } label: {
+            CardRow(title: command.title, color: command == .delete ? .red : .primary) {
+                Image(systemName: command.symbol)
+                    .font(.system(size: 17))
+                    .foregroundStyle(command == .delete ? Color.red : Color.Control.accent100)
+            }
+        }
+    }
+}
+
+/// The objects matching what's typed after "@", and a way to create one with that name.
+struct LexicalMentionCard: View {
+    let chrome: LexicalEditorChrome
+    let query: String
+
+    var body: some View {
+        let name = query.trimmingCharacters(in: .whitespaces)
+        PickerCard(title: "Mention", close: { chrome.run(.closeMention) }) {
+            ForEach(chrome.mentionResults, id: \.id) { details in
+                Button { chrome.run(.mention(details)) } label: {
+                    CardRow(title: details.objectName, subtitle: details.objectType.displayName) {
+                        IconView(icon: details.objectIconImage).frame(width: 24, height: 24)
+                    }
+                }
+            }
+            if !name.isEmpty {
+                Button { chrome.run(.createMention) } label: {
+                    CardRow(title: "Create “\(name)”") { Image(systemName: "plus").foregroundStyle(Color.Control.accent100) }
+                }
+            } else if chrome.mentionResults.isEmpty {
+                CardNote(text: "Type to search")
+            }
+        }
+    }
+}
+
+/// The floating card above the keyboard that the slash and mention lists share.
+private struct PickerCard<Rows: View>: View {
+    let title: String
+    let close: () -> Void
+    @ViewBuilder let rows: () -> Rows
+
+    var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(query.isEmpty ? "Turn into" : "/" + query).font(.headline)
+                Text(title).font(.headline).lineLimit(1)
                 Spacer()
-                GlassIconButton(symbol: "xmark", label: "Close") { chrome.run(.closeSlash) }
+                GlassIconButton(symbol: "xmark", label: "Close", action: close)
             }
             .padding(.horizontal, 16)
             .padding(.top, 12)
             .padding(.bottom, 4)
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    if commands.isEmpty {
-                        Text("No matching commands")
-                            .foregroundStyle(.secondary)
-                            .padding(16)
-                    } else if query.isEmpty {
-                        ForEach(SlashCommand.Section.allCases, id: \.self) { section in
-                            Text(section.rawValue)
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 16)
-                                .padding(.top, 12)
-                                .padding(.bottom, 2)
-                            ForEach(commands.filter { $0.section == section }) { row($0) }
-                        }
-                    } else {
-                        ForEach(commands) { row($0) }
-                    }
-                }
-                .padding(.bottom, 8)
+                LazyVStack(alignment: .leading, spacing: 0) { rows() }
+                    .padding(.bottom, 8)
             }
             .frame(maxHeight: 300)
             .fixedSize(horizontal: false, vertical: true)
         }
         .glassEffectIOS26(in: RoundedRectangle(cornerRadius: 28))
     }
+}
 
-    private func row(_ command: SlashCommand) -> some View {
-        Button { chrome.run(.slash(command)) } label: {
-            HStack(spacing: 14) {
-                Image(systemName: command.symbol)
-                    .font(.system(size: 17))
-                    .frame(width: 28)
-                    .foregroundStyle(command == .delete ? Color.red : Color.Control.accent100)
-                Text(command.title)
-                    .foregroundStyle(command == .delete ? Color.red : Color.primary)
-                Spacer()
-            }
-            .padding(.horizontal, 16)
-            .frame(height: 46)
-            .contentShape(Rectangle())
+private struct CardRow<Icon: View>: View {
+    let title: String
+    var subtitle = ""
+    var color = Color.primary
+    @ViewBuilder let icon: () -> Icon
+
+    var body: some View {
+        HStack(spacing: 14) {
+            icon().frame(width: 28)
+            Text(title).foregroundStyle(color).lineLimit(1)
+            Spacer()
+            Text(subtitle).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
         }
+        .padding(.horizontal, 16)
+        .frame(height: 46)
+        .contentShape(Rectangle())
+    }
+}
+
+private struct CardNote: View {
+    let text: String
+
+    var body: some View {
+        Text(text).foregroundStyle(.secondary).padding(16)
     }
 }
 
@@ -267,7 +329,9 @@ struct LexicalFormatPanel: View {
             }
             Segments(items: InlineFormat.allCases.map { format in
                 .init(symbol: format.symbol, isOn: chrome.formats.contains(format)) { chrome.run(.toggle(format)) }
-            })
+            } + [.init(symbol: "link", isOn: false) { chrome.run(.editLink) }])
+            ColorRow(title: "Text", selected: chrome.textColor, background: false, chrome: chrome)
+            ColorRow(title: "Highlight", selected: chrome.backgroundColor, background: true, chrome: chrome)
         }
         .padding(20)
         .background(Color(.systemBackground).opacity(0.001))
@@ -275,6 +339,49 @@ struct LexicalFormatPanel: View {
         .padding(.horizontal, 10)
         .padding(.bottom, 6)
         .frame(maxHeight: .infinity, alignment: .bottom)
+    }
+}
+
+/// Anytype's text or highlight colours; the first swatch takes the colour off.
+private struct ColorRow: View {
+    let title: String
+    let selected: MiddlewareColor?
+    let background: Bool
+    let chrome: LexicalEditorChrome
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(MiddlewareColor.allCases, id: \.self) { color in
+                        swatch(color)
+                    }
+                }
+                .padding(2)
+            }
+        }
+    }
+
+    private func swatch(_ color: MiddlewareColor) -> some View {
+        let isOn = (selected ?? .default) == color
+        return Button { chrome.run(.setColor(color == .default ? nil : color, background: background)) } label: {
+            Circle()
+                .fill(fill(color))
+                .frame(width: 30, height: 30)
+                .overlay {
+                    if color == .default && background {
+                        Image(systemName: "slash.circle").foregroundStyle(.secondary)
+                    }
+                }
+                .overlay { Circle().strokeBorder(isOn ? Color.Control.accent100 : Color(.separator), lineWidth: isOn ? 3 : 1) }
+        }
+        .accessibilityLabel("\(title) \(color.rawValue)")
+    }
+
+    private func fill(_ color: MiddlewareColor) -> Color {
+        if color == .default { return background ? Color.clear : Color.Text.primary }
+        return Color(uiColor: background ? UIColor.Light.uiColor(from: color) : UIColor.Dark.uiColor(from: color))
     }
 }
 

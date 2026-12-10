@@ -27,6 +27,17 @@ struct RunsTests {
         #expect(Runs.normalized(marks, in: "abcdefgh") == [Mark(key: bold, range: 0..<6)])
     }
 
+    @Test func settingAMarkCutsTheOldOneOutOfTheRange() {
+        let red = MarkKey(type: 6, param: "red"), blue = MarkKey(type: 6, param: "blue")
+        let marks = [Mark(key: red, range: 0..<10), Mark(key: bold, range: 0..<4)]
+        let set = Runs.setting(blue, replacing: [6], in: 3..<6, of: marks, text: "abcdefghij")
+        #expect(set == [
+            Mark(key: bold, range: 0..<4), Mark(key: red, range: 0..<3),
+            Mark(key: blue, range: 3..<6), Mark(key: red, range: 6..<10),
+        ].sorted { ($0.range.lowerBound, $0.range.upperBound) < ($1.range.lowerBound, $1.range.upperBound) })
+        #expect(Runs.setting(nil, replacing: [6], in: 0..<10, of: marks, text: "abcdefghij") == [Mark(key: bold, range: 0..<4)])
+    }
+
     @Test func dropsEmptyAndClampsOutOfRangeMarks() {
         let marks = [Mark(key: bold, range: 2..<2), Mark(key: link, range: 4..<99)]
         #expect(Runs.normalized(marks, in: "abcdef") == [Mark(key: link, range: 4..<6)])
