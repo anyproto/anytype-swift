@@ -21,7 +21,14 @@ extension Anytype_Event.P2PStatus {
 
       public var status: Anytype_Event.P2PStatus.Status = .notConnected
 
+      /// distinct devices of both lists below; a device is in one of them
       public var devicesCounter: Int64 = 0
+
+      /// peers available for this space through LAN discovery (mDNS)
+      public var localDiscoveryPeerIds: [String] = []
+
+      /// own devices connected for this space over iroh
+      public var irohPeerIds: [String] = []
 
       public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -31,7 +38,7 @@ extension Anytype_Event.P2PStatus {
 
 extension Anytype_Event.P2PStatus.Update: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = Anytype_Event.P2PStatus.protoMessageName + ".Update"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}spaceId\0\u{1}status\0\u{1}devicesCounter\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}spaceId\0\u{1}status\0\u{1}devicesCounter\0\u{1}localDiscoveryPeerIds\0\u{1}irohPeerIds\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -42,6 +49,8 @@ extension Anytype_Event.P2PStatus.Update: SwiftProtobuf.Message, SwiftProtobuf._
       case 1: try { try decoder.decodeSingularStringField(value: &self.spaceID) }()
       case 2: try { try decoder.decodeSingularEnumField(value: &self.status) }()
       case 3: try { try decoder.decodeSingularInt64Field(value: &self.devicesCounter) }()
+      case 4: try { try decoder.decodeRepeatedStringField(value: &self.localDiscoveryPeerIds) }()
+      case 5: try { try decoder.decodeRepeatedStringField(value: &self.irohPeerIds) }()
       default: break
       }
     }
@@ -57,6 +66,12 @@ extension Anytype_Event.P2PStatus.Update: SwiftProtobuf.Message, SwiftProtobuf._
     if self.devicesCounter != 0 {
       try visitor.visitSingularInt64Field(value: self.devicesCounter, fieldNumber: 3)
     }
+    if !self.localDiscoveryPeerIds.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.localDiscoveryPeerIds, fieldNumber: 4)
+    }
+    if !self.irohPeerIds.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.irohPeerIds, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -64,6 +79,8 @@ extension Anytype_Event.P2PStatus.Update: SwiftProtobuf.Message, SwiftProtobuf._
     if lhs.spaceID != rhs.spaceID {return false}
     if lhs.status != rhs.status {return false}
     if lhs.devicesCounter != rhs.devicesCounter {return false}
+    if lhs.localDiscoveryPeerIds != rhs.localDiscoveryPeerIds {return false}
+    if lhs.irohPeerIds != rhs.irohPeerIds {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
