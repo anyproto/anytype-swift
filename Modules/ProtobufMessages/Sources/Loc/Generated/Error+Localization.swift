@@ -3971,6 +3971,29 @@ extension Anytype_Rpc.Device.NetworkState.Set.Response.Error: LocalizedError {
     }
 }
 
+extension Anytype_Rpc.Device.SetHidden.Response.Error: LocalizedError {
+    public var errorDescription: String? {
+        let localizeError = localizeError()
+        if !localizeError.isEmpty {
+            return localizeError
+        }
+        return "Error: \(description_p) (\(code))"
+    }
+
+    private func localizeError() -> String {
+        switch code {
+            case .null:
+                return ""
+            case .unknownError:
+                return ""
+            case .badInput:
+                return LocHelper.tr(table: "LocalizableError", key: "Device.SetHidden.badInput")
+            case .UNRECOGNIZED:
+                return ""
+        }
+    }
+}
+
 extension Anytype_Rpc.Device.SetName.Response.Error: LocalizedError {
     public var errorDescription: String? {
         let localizeError = localizeError()

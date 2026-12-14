@@ -3134,6 +3134,16 @@ public struct ClientCommands {
         }
     }
 
+    public static func deviceSetHidden(
+        _ request: Anytype_Rpc.Device.SetHidden.Request = .init()
+    ) -> Invocation<Anytype_Rpc.Device.SetHidden.Request, Anytype_Rpc.Device.SetHidden.Response> {
+        return Invocation(messageName: "DeviceSetHidden", request: request) { request in
+            let requestData = try request.serializedData()
+            let responseData = Lib.ServiceDeviceSetHidden(requestData) ?? Data()
+            return try Anytype_Rpc.Device.SetHidden.Response(serializedBytes: responseData)
+        }
+    }
+
     public static func deviceNetworkStateSet(
         _ request: Anytype_Rpc.Device.NetworkState.Set.Request = .init()
     ) -> Invocation<Anytype_Rpc.Device.NetworkState.Set.Request, Anytype_Rpc.Device.NetworkState.Set.Response> {
