@@ -364,6 +364,16 @@ public struct ClientCommands {
         }
     }
 
+    public static func accountGlobalP2PSet(
+        _ request: Anytype_Rpc.Account.GlobalP2PSet.Request = .init()
+    ) -> Invocation<Anytype_Rpc.Account.GlobalP2PSet.Request, Anytype_Rpc.Account.GlobalP2PSet.Response> {
+        return Invocation(messageName: "AccountGlobalP2PSet", request: request) { request in
+            let requestData = try request.serializedData()
+            let responseData = Lib.ServiceAccountGlobalP2PSet(requestData) ?? Data()
+            return try Anytype_Rpc.Account.GlobalP2PSet.Response(serializedBytes: responseData)
+        }
+    }
+
     public static func accountChangeJsonApiAddr(
         _ request: Anytype_Rpc.Account.ChangeJsonApiAddr.Request = .init()
     ) -> Invocation<Anytype_Rpc.Account.ChangeJsonApiAddr.Request, Anytype_Rpc.Account.ChangeJsonApiAddr.Response> {
@@ -3391,6 +3401,36 @@ public struct ClientCommands {
             let requestData = try request.serializedData()
             let responseData = Lib.ServiceAIListModels(requestData) ?? Data()
             return try Anytype_Rpc.AI.ListModels.Response(serializedBytes: responseData)
+        }
+    }
+
+    public static func pubsubPublish(
+        _ request: Anytype_Rpc.Pubsub.Publish.Request = .init()
+    ) -> Invocation<Anytype_Rpc.Pubsub.Publish.Request, Anytype_Rpc.Pubsub.Publish.Response> {
+        return Invocation(messageName: "PubsubPublish", request: request) { request in
+            let requestData = try request.serializedData()
+            let responseData = Lib.ServicePubsubPublish(requestData) ?? Data()
+            return try Anytype_Rpc.Pubsub.Publish.Response(serializedBytes: responseData)
+        }
+    }
+
+    public static func pubsubSubscribe(
+        _ request: Anytype_Rpc.Pubsub.Subscribe.Request = .init()
+    ) -> Invocation<Anytype_Rpc.Pubsub.Subscribe.Request, Anytype_Rpc.Pubsub.Subscribe.Response> {
+        return Invocation(messageName: "PubsubSubscribe", request: request) { request in
+            let requestData = try request.serializedData()
+            let responseData = Lib.ServicePubsubSubscribe(requestData) ?? Data()
+            return try Anytype_Rpc.Pubsub.Subscribe.Response(serializedBytes: responseData)
+        }
+    }
+
+    public static func pubsubUnsubscribe(
+        _ request: Anytype_Rpc.Pubsub.Unsubscribe.Request = .init()
+    ) -> Invocation<Anytype_Rpc.Pubsub.Unsubscribe.Request, Anytype_Rpc.Pubsub.Unsubscribe.Response> {
+        return Invocation(messageName: "PubsubUnsubscribe", request: request) { request in
+            let requestData = try request.serializedData()
+            let responseData = Lib.ServicePubsubUnsubscribe(requestData) ?? Data()
+            return try Anytype_Rpc.Pubsub.Unsubscribe.Response(serializedBytes: responseData)
         }
     }
 

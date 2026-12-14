@@ -29,6 +29,11 @@ extension Anytype_Rpc.History {
 
       public var groupID: Int64 = 0
 
+      /// integrationName is the RAW app name of the API key whose request authored
+      /// this version's changes (Change.integrationName); empty for changes made in
+      /// an Anytype app. A version group never mixes two different values.
+      public var integrationName: String = String()
+
       public var unknownFields = SwiftProtobuf.UnknownStorage()
 
       public init() {}
@@ -37,7 +42,7 @@ extension Anytype_Rpc.History {
 
 extension Anytype_Rpc.History.Version: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = Anytype_Rpc.History.protoMessageName + ".Version"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}previousIds\0\u{1}authorId\0\u{1}authorName\0\u{1}time\0\u{1}groupId\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}previousIds\0\u{1}authorId\0\u{1}authorName\0\u{1}time\0\u{1}groupId\0\u{1}integrationName\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -51,6 +56,7 @@ extension Anytype_Rpc.History.Version: SwiftProtobuf.Message, SwiftProtobuf._Mes
       case 4: try { try decoder.decodeSingularStringField(value: &self.authorName) }()
       case 5: try { try decoder.decodeSingularInt64Field(value: &self.time) }()
       case 6: try { try decoder.decodeSingularInt64Field(value: &self.groupID) }()
+      case 7: try { try decoder.decodeSingularStringField(value: &self.integrationName) }()
       default: break
       }
     }
@@ -75,6 +81,9 @@ extension Anytype_Rpc.History.Version: SwiftProtobuf.Message, SwiftProtobuf._Mes
     if self.groupID != 0 {
       try visitor.visitSingularInt64Field(value: self.groupID, fieldNumber: 6)
     }
+    if !self.integrationName.isEmpty {
+      try visitor.visitSingularStringField(value: self.integrationName, fieldNumber: 7)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -85,6 +94,7 @@ extension Anytype_Rpc.History.Version: SwiftProtobuf.Message, SwiftProtobuf._Mes
     if lhs.authorName != rhs.authorName {return false}
     if lhs.time != rhs.time {return false}
     if lhs.groupID != rhs.groupID {return false}
+    if lhs.integrationName != rhs.integrationName {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

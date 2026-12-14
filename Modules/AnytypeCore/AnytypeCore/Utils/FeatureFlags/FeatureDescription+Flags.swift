@@ -77,6 +77,19 @@ public extension FeatureDescription {
         defaultValue: true
     )
 
+    static let nativeLocalDiscovery = FeatureDescription(
+        title: "LAN discovery through system Bonjour (DNS-SD), applied on relaunch - GO-7576",
+        category: .productFeature(author: "requilence@gmail.com", targetRelease: "?"),
+        defaultValue: false,
+        debugValue: true
+    )
+
+    static let chatActivity = FeatureDescription(
+        title: "Live typing and agent tool-call activity in chats and discussions - IOS-6626",
+        category: .productFeature(author: "requilence@gmail.com", targetRelease: "?"),
+        defaultValue: true
+    )
+
     // MARK: - Experemental
     
     static let setKanbanView = FeatureDescription(

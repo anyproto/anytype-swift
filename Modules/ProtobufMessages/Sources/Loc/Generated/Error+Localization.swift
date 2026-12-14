@@ -340,6 +340,31 @@ extension Anytype_Rpc.Account.EnableLocalNetworkSync.Response.Error: LocalizedEr
     }
 }
 
+extension Anytype_Rpc.Account.GlobalP2PSet.Response.Error: LocalizedError {
+    public var errorDescription: String? {
+        let localizeError = localizeError()
+        if !localizeError.isEmpty {
+            return localizeError
+        }
+        return "Error: \(description_p) (\(code))"
+    }
+
+    private func localizeError() -> String {
+        switch code {
+            case .null:
+                return ""
+            case .unknownError:
+                return ""
+            case .badInput:
+                return LocHelper.tr(table: "LocalizableError", key: "Account.GlobalP2PSet.badInput")
+            case .accountIsNotRunning:
+                return LocHelper.tr(table: "LocalizableError", key: "Account.GlobalP2PSet.accountIsNotRunning")
+            case .UNRECOGNIZED:
+                return ""
+        }
+    }
+}
+
 extension Anytype_Rpc.Account.LocalLink.ApproveChallenge.Response.Error: LocalizedError {
     public var errorDescription: String? {
         let localizeError = localizeError()
@@ -788,6 +813,8 @@ extension Anytype_Rpc.Account.Select.Response.Error: LocalizedError {
                 return LocHelper.tr(table: "LocalizableError", key: "Account.Select.accountLoadIsCanceled")
             case .accountStoreNotMigrated:
                 return LocHelper.tr(table: "LocalizableError", key: "Account.Select.accountStoreNotMigrated")
+            case .notEnoughFreeSpace:
+                return LocHelper.tr(table: "LocalizableError", key: "Account.Select.notEnoughFreeSpace")
             case .configFileNotFound:
                 return LocHelper.tr(table: "LocalizableError", key: "Account.Select.configFileNotFound")
             case .configFileInvalid:
@@ -7439,6 +7466,75 @@ extension Anytype_Rpc.Publishing.ResolveUri.Response.Error: LocalizedError {
                 return LocHelper.tr(table: "LocalizableError", key: "Publishing.ResolveUri.badInput")
             case .noSuchUri:
                 return LocHelper.tr(table: "LocalizableError", key: "Publishing.ResolveUri.noSuchUri")
+            case .UNRECOGNIZED:
+                return ""
+        }
+    }
+}
+
+extension Anytype_Rpc.Pubsub.Publish.Response.Error: LocalizedError {
+    public var errorDescription: String? {
+        let localizeError = localizeError()
+        if !localizeError.isEmpty {
+            return localizeError
+        }
+        return "Error: \(description_p) (\(code))"
+    }
+
+    private func localizeError() -> String {
+        switch code {
+            case .null:
+                return ""
+            case .unknownError:
+                return ""
+            case .badInput:
+                return LocHelper.tr(table: "LocalizableError", key: "Pubsub.Publish.badInput")
+            case .UNRECOGNIZED:
+                return ""
+        }
+    }
+}
+
+extension Anytype_Rpc.Pubsub.Subscribe.Response.Error: LocalizedError {
+    public var errorDescription: String? {
+        let localizeError = localizeError()
+        if !localizeError.isEmpty {
+            return localizeError
+        }
+        return "Error: \(description_p) (\(code))"
+    }
+
+    private func localizeError() -> String {
+        switch code {
+            case .null:
+                return ""
+            case .unknownError:
+                return ""
+            case .badInput:
+                return LocHelper.tr(table: "LocalizableError", key: "Pubsub.Subscribe.badInput")
+            case .UNRECOGNIZED:
+                return ""
+        }
+    }
+}
+
+extension Anytype_Rpc.Pubsub.Unsubscribe.Response.Error: LocalizedError {
+    public var errorDescription: String? {
+        let localizeError = localizeError()
+        if !localizeError.isEmpty {
+            return localizeError
+        }
+        return "Error: \(description_p) (\(code))"
+    }
+
+    private func localizeError() -> String {
+        switch code {
+            case .null:
+                return ""
+            case .unknownError:
+                return ""
+            case .badInput:
+                return LocHelper.tr(table: "LocalizableError", key: "Pubsub.Unsubscribe.badInput")
             case .UNRECOGNIZED:
                 return ""
         }

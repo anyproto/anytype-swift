@@ -56,6 +56,11 @@ extension Anytype_Rpc.Account.EnableLocalNetworkSync.Response.Error: ResponseErr
     public var isNull: Bool { code == .null && description_p.isEmpty }
 }
 
+extension Anytype_Rpc.Account.GlobalP2PSet.Response: ResultWithError {}
+extension Anytype_Rpc.Account.GlobalP2PSet.Response.Error: ResponseError {
+    public var isNull: Bool { code == .null && description_p.isEmpty }
+}
+
 extension Anytype_Rpc.Account.LocalLink.ApproveChallenge.Response: ResultWithError {}
 extension Anytype_Rpc.Account.LocalLink.ApproveChallenge.Response.Error: ResponseError {
     public var isNull: Bool { code == .null && description_p.isEmpty }
@@ -1497,6 +1502,21 @@ extension Anytype_Rpc.Publishing.Remove.Response.Error: ResponseError {
 
 extension Anytype_Rpc.Publishing.ResolveUri.Response: ResultWithError {}
 extension Anytype_Rpc.Publishing.ResolveUri.Response.Error: ResponseError {
+    public var isNull: Bool { code == .null && description_p.isEmpty }
+}
+
+extension Anytype_Rpc.Pubsub.Publish.Response: ResultWithError {}
+extension Anytype_Rpc.Pubsub.Publish.Response.Error: ResponseError {
+    public var isNull: Bool { code == .null && description_p.isEmpty }
+}
+
+extension Anytype_Rpc.Pubsub.Subscribe.Response: ResultWithError {}
+extension Anytype_Rpc.Pubsub.Subscribe.Response.Error: ResponseError {
+    public var isNull: Bool { code == .null && description_p.isEmpty }
+}
+
+extension Anytype_Rpc.Pubsub.Unsubscribe.Response: ResultWithError {}
+extension Anytype_Rpc.Pubsub.Unsubscribe.Response.Error: ResponseError {
     public var isNull: Bool { code == .null && description_p.isEmpty }
 }
 
