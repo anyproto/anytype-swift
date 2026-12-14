@@ -38,6 +38,13 @@ extension Anytype_Rpc.Initial {
 
         public var doNotSendTelemetry: Bool = false
 
+        /// optional: the device model as the user knows it, e.g. "iPhone 17 Pro".
+        /// Mobile clients set it; desktop clients can leave it empty, the middleware detects it
+        public var deviceModel: String = String()
+
+        /// optional: the kind of the device; Unknown lets the middleware decide
+        public var deviceKind: Anytype_Model_DeviceStatus.Kind = .unknown
+
         public var unknownFields = SwiftProtobuf.UnknownStorage()
 
         public init() {}
@@ -143,7 +150,7 @@ extension Anytype_Rpc.Initial.SetParameters: SwiftProtobuf.Message, SwiftProtobu
 
 extension Anytype_Rpc.Initial.SetParameters.Request: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = Anytype_Rpc.Initial.SetParameters.protoMessageName + ".Request"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}platform\0\u{1}version\0\u{1}workdir\0\u{1}logLevel\0\u{1}doNotSendLogs\0\u{1}doNotSaveLogs\0\u{1}doNotSendTelemetry\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}platform\0\u{1}version\0\u{1}workdir\0\u{1}logLevel\0\u{1}doNotSendLogs\0\u{1}doNotSaveLogs\0\u{1}doNotSendTelemetry\0\u{1}deviceModel\0\u{1}deviceKind\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -158,6 +165,8 @@ extension Anytype_Rpc.Initial.SetParameters.Request: SwiftProtobuf.Message, Swif
       case 5: try { try decoder.decodeSingularBoolField(value: &self.doNotSendLogs) }()
       case 6: try { try decoder.decodeSingularBoolField(value: &self.doNotSaveLogs) }()
       case 7: try { try decoder.decodeSingularBoolField(value: &self.doNotSendTelemetry) }()
+      case 8: try { try decoder.decodeSingularStringField(value: &self.deviceModel) }()
+      case 9: try { try decoder.decodeSingularEnumField(value: &self.deviceKind) }()
       default: break
       }
     }
@@ -185,6 +194,12 @@ extension Anytype_Rpc.Initial.SetParameters.Request: SwiftProtobuf.Message, Swif
     if self.doNotSendTelemetry != false {
       try visitor.visitSingularBoolField(value: self.doNotSendTelemetry, fieldNumber: 7)
     }
+    if !self.deviceModel.isEmpty {
+      try visitor.visitSingularStringField(value: self.deviceModel, fieldNumber: 8)
+    }
+    if self.deviceKind != .unknown {
+      try visitor.visitSingularEnumField(value: self.deviceKind, fieldNumber: 9)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -196,6 +211,8 @@ extension Anytype_Rpc.Initial.SetParameters.Request: SwiftProtobuf.Message, Swif
     if lhs.doNotSendLogs != rhs.doNotSendLogs {return false}
     if lhs.doNotSaveLogs != rhs.doNotSaveLogs {return false}
     if lhs.doNotSendTelemetry != rhs.doNotSendTelemetry {return false}
+    if lhs.deviceModel != rhs.deviceModel {return false}
+    if lhs.deviceKind != rhs.deviceKind {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

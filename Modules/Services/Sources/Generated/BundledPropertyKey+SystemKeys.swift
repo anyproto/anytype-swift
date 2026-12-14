@@ -20,6 +20,7 @@ public extension BundledPropertyKey {
         .creator,
         .lastModifiedDate,
         .lastModifiedBy,
+        .lastModifiedVia,
         .lastOpenedDate,
         .featuredRelations,
         .isFavorite,

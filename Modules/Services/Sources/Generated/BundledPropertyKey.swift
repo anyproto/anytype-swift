@@ -230,6 +230,9 @@ public enum BundledPropertyKey: String, Sendable {
     /// Human who updated the object last time
     case lastModifiedBy = "lastModifiedBy"
 
+    /// Name of the app that made the last change through the local API. Empty when the last change was made in an Anytype app
+    case lastModifiedVia = "lastModifiedVia"
+
     /// Relation allows multi values
     case relationMaxCount = "relationMaxCount"
 
