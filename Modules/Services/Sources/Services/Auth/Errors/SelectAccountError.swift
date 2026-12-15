@@ -6,6 +6,7 @@ public enum SelectAccountError: Error {
     case failedToFetchRemoteNodeHasIncompatibleProtoVersion
     case accountLoadIsCanceled
     case accountStoreNotMigrated
+    case notEnoughFreeSpace(Int64)
 }
 
 extension Anytype_Rpc.Account.Select.Response.Error {
@@ -19,6 +20,8 @@ extension Anytype_Rpc.Account.Select.Response.Error {
             return .accountLoadIsCanceled
         case .accountStoreNotMigrated:
             return .accountStoreNotMigrated
+        case .notEnoughFreeSpace:
+            return .notEnoughFreeSpace(requiredSpace)
         default:
             return nil
         }

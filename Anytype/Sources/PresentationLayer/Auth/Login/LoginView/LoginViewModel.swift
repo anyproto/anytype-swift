@@ -204,6 +204,10 @@ final class LoginViewModel {
                     }
                 )
             )
+        } catch let SelectAccountError.notEnoughFreeSpace(requiredSpace) {
+            self.accountId = nil
+            let size = ByteCountFormatter.fileFormatter.string(fromByteCount: requiredSpace)
+            errorText = Loc.Migration.Error.NotEnoughtSpace.message(size)
         } catch {
             errorText = Loc.selectVaultError
         }
