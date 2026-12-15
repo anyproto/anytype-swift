@@ -38,6 +38,9 @@ final class ApplicationCoordinatorViewModel {
     var toastBarData: ToastBarData?
     var migrationData: MigrationModuleData?
     var selectAccountTaskId: String?
+    var showNotEnoughSpaceAlert = false
+    var notEnoughSpaceMessage = ""
+    var retrySelectAccountTaskId: String?
 
     func deleteAccount() -> AnyView? {
         if case let .pendingDeletion(deadline) = accountManager.account.status {
@@ -152,9 +155,21 @@ final class ApplicationCoordinatorViewModel {
                     self?.selectAccountTaskId = id
                 }
             )
+        } catch let SelectAccountError.notEnoughFreeSpace(requiredSpace) {
+            let size = ByteCountFormatter.fileFormatter.string(fromByteCount: requiredSpace)
+            notEnoughSpaceMessage = Loc.Migration.Error.NotEnoughtSpace.message(size)
+            showNotEnoughSpaceAlert = true
         } catch {
             applicationStateService.state = .auth
         }
+    }
+
+    func onNotEnoughSpaceTryAgain() {
+        retrySelectAccountTaskId = UUID().uuidString
+    }
+
+    func retrySelectAccount() async {
+        await selectAccount(id: basicUserInfoStorage.usersId)
     }
 
     // Space the middleware should load eagerly on AccountSelect, the rest are deferred.
