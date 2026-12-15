@@ -106,7 +106,7 @@ final class AuthMiddleService: AuthMiddleServiceProtocol {
                 $0.networkCustomConfigFilePath = configPath ?? ""
                 $0.joinStreamURL = joinStreamUrl
                 $0.preferredSpaceID = preferredSpaceId
-            }).invoke(qos: .userInitiated, ignoreLogErrors: .accountLoadIsCanceled, .accountStoreNotMigrated)
+            }).invoke(qos: .userInitiated, ignoreLogErrors: .accountLoadIsCanceled, .accountStoreNotMigrated, .notEnoughFreeSpace)
 
             return try response.account.asModel()
         } catch let responseError as Anytype_Rpc.Account.Select.Response.Error {
