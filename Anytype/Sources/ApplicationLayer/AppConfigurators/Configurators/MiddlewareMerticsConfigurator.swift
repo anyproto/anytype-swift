@@ -1,5 +1,7 @@
 import AnytypeCore
 import Services
+import UIKit
+import DeviceKit
 
 
 final class MiddlewareMerticsConfigurator: AppConfiguratorProtocol {
@@ -15,8 +17,16 @@ final class MiddlewareMerticsConfigurator: AppConfiguratorProtocol {
         let metricsEnv = CoreEnvironment.targetType.isDebug ? "-dev" : ""
         let version = appVersion + "(\(buildNumber))" + metricsEnv
         let workdir = localRepoService.middlewareRepoURL.deletingLastPathComponent().path
+        let deviceModel = Device.current.safeDescription
+        let deviceKind: DeviceKind = UIDevice.isPad ? .tablet : .phone
         Task {
-            try await metricsService.setInitialParameters(platform: "iOS", version: version, workdir: workdir)
+            try await metricsService.setInitialParameters(
+                platform: "iOS",
+                version: version,
+                workdir: workdir,
+                deviceModel: deviceModel,
+                deviceKind: deviceKind
+            )
         }
     }
 }
