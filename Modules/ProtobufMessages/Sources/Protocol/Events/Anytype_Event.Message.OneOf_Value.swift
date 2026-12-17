@@ -115,6 +115,7 @@ extension Anytype_Event.Message {
       case membershipV2ProductsUpdate(Anytype_Event.MembershipV2.ProductsUpdate)
       case importStatistic(Anytype_Event.Import.Statistic)
       case pubsubMessage(Anytype_Event.Pubsub.Message)
+      case deviceListChanged(Anytype_Event.Device.ListChanged)
 
     }}
 

@@ -821,6 +821,11 @@ extension Anytype_Rpc.Device.NetworkState.Set.Response.Error: ResponseError {
     public var isNull: Bool { code == .null && description_p.isEmpty }
 }
 
+extension Anytype_Rpc.Device.SetHidden.Response: ResultWithError {}
+extension Anytype_Rpc.Device.SetHidden.Response.Error: ResponseError {
+    public var isNull: Bool { code == .null && description_p.isEmpty }
+}
+
 extension Anytype_Rpc.Device.SetName.Response: ResultWithError {}
 extension Anytype_Rpc.Device.SetName.Response.Error: ResponseError {
     public var isNull: Bool { code == .null && description_p.isEmpty }
