@@ -43,7 +43,14 @@ extension Anytype_Rpc.Device {
         /// Clears the value of `error`. Subsequent reads from it will return its default value.
         public mutating func clearError() {self._error = nil}
 
+        /// deprecated: the old devices list is retired and this is always empty; use statuses
+        ///
+        /// NOTE: This field was marked as deprecated in the .proto file.
         public var devices: [Anytype_Model_DeviceInfo] = []
+
+        public var statuses: [Anytype_Model_DeviceStatus] = []
+
+        public var syncMode: Anytype_Model_DeviceStatus.SyncMode = .modeUnknown
 
         public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -148,7 +155,7 @@ extension Anytype_Rpc.Device.List.Request: SwiftProtobuf.Message, SwiftProtobuf.
 
 extension Anytype_Rpc.Device.List.Response: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = Anytype_Rpc.Device.List.protoMessageName + ".Response"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}error\0\u{1}devices\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}error\0\u{1}devices\0\u{1}statuses\0\u{1}syncMode\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -158,6 +165,8 @@ extension Anytype_Rpc.Device.List.Response: SwiftProtobuf.Message, SwiftProtobuf
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularMessageField(value: &self._error) }()
       case 2: try { try decoder.decodeRepeatedMessageField(value: &self.devices) }()
+      case 3: try { try decoder.decodeRepeatedMessageField(value: &self.statuses) }()
+      case 4: try { try decoder.decodeSingularEnumField(value: &self.syncMode) }()
       default: break
       }
     }
@@ -174,12 +183,20 @@ extension Anytype_Rpc.Device.List.Response: SwiftProtobuf.Message, SwiftProtobuf
     if !self.devices.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.devices, fieldNumber: 2)
     }
+    if !self.statuses.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.statuses, fieldNumber: 3)
+    }
+    if self.syncMode != .modeUnknown {
+      try visitor.visitSingularEnumField(value: self.syncMode, fieldNumber: 4)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Anytype_Rpc.Device.List.Response, rhs: Anytype_Rpc.Device.List.Response) -> Bool {
     if lhs._error != rhs._error {return false}
     if lhs.devices != rhs.devices {return false}
+    if lhs.statuses != rhs.statuses {return false}
+    if lhs.syncMode != rhs.syncMode {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

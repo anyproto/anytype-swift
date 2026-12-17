@@ -33,7 +33,6 @@ extension Anytype_Rpc.Object {
         public enum UseCase: SwiftProtobuf.Enum, Swift.CaseIterable {
           public typealias RawValue = Int
           case none // = 0
-          case getStarted // = 1
           case dataSpace // = 2
 
           /// only the guide without other tables
@@ -41,6 +40,18 @@ extension Anytype_Rpc.Object {
           case getStartedMobile // = 4
           case chatSpace // = 5
           case dataSpaceMobile // = 6
+
+          /// desktop only, channel choice "Team"
+          case getStartedTeam // = 7
+
+          /// desktop only, channel choice "Friends or Family"
+          case getStartedFriends // = 8
+
+          /// desktop only, channel choice "Community"
+          case getStartedCommunity // = 9
+
+          /// desktop only, channel choice "Just me"
+          case getStartedPrivate // = 10
           case UNRECOGNIZED(Int)
 
           public init() {
@@ -50,12 +61,15 @@ extension Anytype_Rpc.Object {
           public init?(rawValue: Int) {
             switch rawValue {
             case 0: self = .none
-            case 1: self = .getStarted
             case 2: self = .dataSpace
             case 3: self = .guideOnly
             case 4: self = .getStartedMobile
             case 5: self = .chatSpace
             case 6: self = .dataSpaceMobile
+            case 7: self = .getStartedTeam
+            case 8: self = .getStartedFriends
+            case 9: self = .getStartedCommunity
+            case 10: self = .getStartedPrivate
             default: self = .UNRECOGNIZED(rawValue)
             }
           }
@@ -63,12 +77,15 @@ extension Anytype_Rpc.Object {
           public var rawValue: Int {
             switch self {
             case .none: return 0
-            case .getStarted: return 1
             case .dataSpace: return 2
             case .guideOnly: return 3
             case .getStartedMobile: return 4
             case .chatSpace: return 5
             case .dataSpaceMobile: return 6
+            case .getStartedTeam: return 7
+            case .getStartedFriends: return 8
+            case .getStartedCommunity: return 9
+            case .getStartedPrivate: return 10
             case .UNRECOGNIZED(let i): return i
             }
           }
@@ -76,12 +93,15 @@ extension Anytype_Rpc.Object {
           // The compiler won't synthesize support with the UNRECOGNIZED case.
           public static let allCases: [Anytype_Rpc.Object.ImportUseCase.Request.UseCase] = [
             .none,
-            .getStarted,
             .dataSpace,
             .guideOnly,
             .getStartedMobile,
             .chatSpace,
             .dataSpaceMobile,
+            .getStartedTeam,
+            .getStartedFriends,
+            .getStartedCommunity,
+            .getStartedPrivate,
           ]
 
         }
@@ -233,7 +253,7 @@ extension Anytype_Rpc.Object.ImportUseCase.Request: SwiftProtobuf.Message, Swift
 }
 
 extension Anytype_Rpc.Object.ImportUseCase.Request.UseCase: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0NONE\0\u{1}GET_STARTED\0\u{1}DATA_SPACE\0\u{1}GUIDE_ONLY\0\u{1}GET_STARTED_MOBILE\0\u{1}CHAT_SPACE\0\u{1}DATA_SPACE_MOBILE\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0NONE\0\u{2}\u{2}DATA_SPACE\0\u{1}GUIDE_ONLY\0\u{1}GET_STARTED_MOBILE\0\u{1}CHAT_SPACE\0\u{1}DATA_SPACE_MOBILE\0\u{1}GET_STARTED_TEAM\0\u{1}GET_STARTED_FRIENDS\0\u{1}GET_STARTED_COMMUNITY\0\u{1}GET_STARTED_PRIVATE\0")
 }
 
 extension Anytype_Rpc.Object.ImportUseCase.Response: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
