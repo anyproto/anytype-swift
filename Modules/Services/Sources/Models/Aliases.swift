@@ -10,3 +10,4 @@ public typealias P2PStatus = Anytype_Event.P2PStatus.Status
 public typealias InternalFlag = Anytype_Model_InternalFlag.Value
 public typealias SyncStatus = Anytype_Model_SyncStatus
 public typealias SyncError = Anytype_Model_SyncError
+public typealias DeviceKind = Anytype_Model_DeviceStatus.Kind
