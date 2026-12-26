@@ -1,0 +1,4 @@
+html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+#formula { box-sizing: border-box; width: 100%; max-height: 640px; overflow: auto; padding: 8px; }
+#formula .katex-display { margin: 0; text-align: left; }
+#formula .katex-display > .katex { display: inline-block; text-align: left; }

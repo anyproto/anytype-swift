@@ -90,6 +90,13 @@ public extension FeatureDescription {
         defaultValue: true
     )
 
+    static let renderLatexBlocks = FeatureDescription(
+        title: "Render LaTeX embed blocks offline",
+        category: .productFeature(author: "zel0th", targetRelease: "?"),
+        defaultValue: false,
+        debugValue: true
+    )
+
     // MARK: - Experemental
     
     static let setKanbanView = FeatureDescription(

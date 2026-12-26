@@ -12,7 +12,8 @@ final class EmbedContentDataBuilder: EmbedContentDataBuilderProtocol {
             icon: block.processor.icon,
             processorName: block.processor.name,
             hasContent: block.text.isNotEmpty,
-            url: url(from: block)
+            url: block.processor == .latex ? nil : url(from: block),
+            latex: block.processor == .latex ? block.text : nil
         )
     }
     
