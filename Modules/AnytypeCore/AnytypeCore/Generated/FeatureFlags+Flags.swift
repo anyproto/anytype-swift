@@ -62,6 +62,10 @@ public extension FeatureFlags {
         value(for: .chatActivity)
     }
 
+    static var renderLatexBlocks: Bool {
+        value(for: .renderLatexBlocks)
+    }
+
     static var setKanbanView: Bool {
         value(for: .setKanbanView)
     }
@@ -166,6 +170,7 @@ public extension FeatureFlags {
         .quickCaptureTypeSuggestions,
         .nativeLocalDiscovery,
         .chatActivity,
+        .renderLatexBlocks,
         .setKanbanView,
         .fullInlineSetImpl,
         .dndOnCollectionsAndSets,

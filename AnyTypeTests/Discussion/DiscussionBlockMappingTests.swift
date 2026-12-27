@@ -235,6 +235,6 @@ private final class StubDiscussionTextBuilder: DiscussionTextBuilderProtocol, @u
 
 private final class StubEmbedContentDataBuilder: EmbedContentDataBuilderProtocol, @unchecked Sendable {
     func build(from block: BlockLatex) -> EmbedContentData {
-        EmbedContentData(icon: block.processor.icon, processorName: block.processor.name, hasContent: false, url: nil)
+        EmbedContentData(icon: block.processor.icon, processorName: block.processor.name, hasContent: false, url: nil, latex: nil)
     }
 }

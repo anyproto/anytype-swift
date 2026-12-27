@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		AAFE20261226000100000002 /* KaTeX.bundle in Resources */ = {isa = PBXBuildFile; fileRef = AAFE20261226000100000001 /* KaTeX.bundle */; };
 		0303ED0522D8EDAD005C552B /* SystemAssets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0303ED0422D8EDAD005C552B /* SystemAssets.xcassets */; };
 		0318D576230186CA000527B1 /* LocalAuthentication.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0318D575230186CA000527B1 /* LocalAuthentication.framework */; };
 		03A46A40231417D6009AC10C /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 03A46A42231417D6009AC10C /* InfoPlist.strings */; };
@@ -170,6 +171,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		AAFE20261226000100000001 /* KaTeX.bundle */ = {isa = PBXFileReference; explicitFileType = folder; name = KaTeX.bundle; path = "Anytype/Supporting files/KaTeX.bundle"; sourceTree = SOURCE_ROOT; };
 		0303ECFB22D8EDAA005C552B /* Anytype.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Anytype.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0303ED0422D8EDAD005C552B /* SystemAssets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = SystemAssets.xcassets; path = Anytype/Resources/SystemAssets.xcassets; sourceTree = SOURCE_ROOT; };
 		0318D575230186CA000527B1 /* LocalAuthentication.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = LocalAuthentication.framework; path = System/Library/Frameworks/LocalAuthentication.framework; sourceTree = SDKROOT; };
@@ -411,6 +413,7 @@
 				0339382422EF571600589108 /* Strings */,
 				3D6977912CAE9EEC003F5A91 /* Preview Content */,
 				3D9852D02E82EFAC007E2979 /* AppIcon.icon */,
+				AAFE20261226000100000001 /* KaTeX.bundle */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -704,6 +707,7 @@
 				03A46A40231417D6009AC10C /* InfoPlist.strings in Resources */,
 				0303ED0522D8EDAD005C552B /* SystemAssets.xcassets in Resources */,
 				3D9852D12E82EFAC007E2979 /* AppIcon.icon in Resources */,
+				AAFE20261226000100000002 /* KaTeX.bundle in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

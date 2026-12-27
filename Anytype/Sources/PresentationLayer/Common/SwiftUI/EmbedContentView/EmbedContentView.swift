@@ -1,10 +1,12 @@
 import SwiftUI
+import AnytypeCore
 
 struct EmbedContentData: Equatable, Hashable {
     let icon: ImageAsset
     let processorName: String
     let hasContent: Bool
     let url: URL?
+    let latex: String?
     
     var text: String {
         if hasContent {
@@ -20,6 +22,14 @@ struct EmbedContentView: View {
     @Bindable var model: EmbedContentViewModel
     
     var body: some View {
+        if FeatureFlags.renderLatexBlocks, let latex = model.data.latex, LatexRenderRequest.canRender(latex) {
+            LatexBlockView(formula: latex) { placeholder }
+        } else {
+            placeholder
+        }
+    }
+
+    private var placeholder: some View {
         HStack(spacing: 0) {
             icon
             
